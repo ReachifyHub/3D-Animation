@@ -126,11 +126,13 @@ export class HachikoWorld {
   private lampGlowMats: THREE.MeshBasicMaterial[] = [];
   private lampLight: THREE.PointLight;
   private snowPoints: THREE.Points;
+  private snowBase: Float32Array;
   private snowPos: Float32Array;
   private snowVel: Float32Array;
   private snowMat: THREE.PointsMaterial;
 
   private sakuraPoints: THREE.Points;
+  private sakuraBase: Float32Array;
   private sakuraPos: Float32Array;
   private sakuraVel: Float32Array;
   private sakuraMat: THREE.PointsMaterial;
@@ -142,6 +144,7 @@ export class HachikoWorld {
   private fxCards: FxCard[] = [];
   private fog = new THREE.Fog("#bad2ee", 28, 260);
   private resizeObserver: ResizeObserver;
+  private fixedSize?: { width: number; height: number };
 
   // Scratch objects (zero allocations during render loop)
   private _pos = new THREE.Vector3();
@@ -163,16 +166,22 @@ export class HachikoWorld {
     return this.renderer.domElement;
   }
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, opts?: { width?: number; height?: number }) {
     this.container = container;
+    if (opts?.width && opts?.height) {
+      this.fixedSize = { width: opts.width, height: opts.height };
+    }
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: "high-performance",
+      preserveDrawingBuffer: true,
     });
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = this.fixedSize ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(dpr);
-    renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+    const initW = this.fixedSize?.width ?? (container.clientWidth || window.innerWidth);
+    const initH = this.fixedSize?.height ?? (container.clientHeight || window.innerHeight);
+    renderer.setSize(initW, initH);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -200,8 +209,8 @@ export class HachikoWorld {
     scene.environment = this.envRT.texture;
     scene.environmentIntensity = 0.45;
 
-    const w = container.clientWidth || window.innerWidth;
-    const h = container.clientHeight || window.innerHeight;
+    const w = initW;
+    const h = initH;
     const camera = new THREE.PerspectiveCamera(38, w / Math.max(1, h), 0.2, 1200);
     camera.layers.enable(NOINK);
     this.camera = camera;
@@ -399,15 +408,23 @@ export class HachikoWorld {
     this.newspaperCard.visible = false;
     scene.add(this.newspaperCard);
 
-    // Winter drifting snow points (Shot 7)
+    // Winter drifting snow points (Shot 7) — seeded deterministically so multi-worker renders match
     const snowCount = 320;
+    this.snowBase = new Float32Array(snowCount * 3);
     this.snowPos = new Float32Array(snowCount * 3);
     this.snowVel = new Float32Array(snowCount);
     for (let i = 0; i < snowCount; i++) {
-      this.snowPos[i * 3] = (Math.random() - 0.5) * 18;
-      this.snowPos[i * 3 + 1] = Math.random() * 8;
-      this.snowPos[i * 3 + 2] = -10 + Math.random() * 14;
-      this.snowVel[i] = 0.7 + Math.random() * 0.9;
+      const rx = ((Math.sin(i * 12.9898 + 1.3) * 43758.5453) % 1 + 1) % 1;
+      const ry = ((Math.sin(i * 78.233 + 2.7) * 43758.5453) % 1 + 1) % 1;
+      const rz = ((Math.sin(i * 39.425 + 4.1) * 43758.5453) % 1 + 1) % 1;
+      const rv = ((Math.sin(i * 91.71 + 0.5) * 43758.5453) % 1 + 1) % 1;
+      this.snowBase[i * 3] = (rx - 0.5) * 18;
+      this.snowBase[i * 3 + 1] = ry * 7.5;
+      this.snowBase[i * 3 + 2] = -10 + rz * 14;
+      this.snowPos[i * 3] = this.snowBase[i * 3];
+      this.snowPos[i * 3 + 1] = this.snowBase[i * 3 + 1];
+      this.snowPos[i * 3 + 2] = this.snowBase[i * 3 + 2];
+      this.snowVel[i] = 0.7 + rv * 0.9;
     }
     const snowGeo = new THREE.BufferGeometry();
     snowGeo.setAttribute("position", new THREE.BufferAttribute(this.snowPos, 3));
@@ -423,15 +440,23 @@ export class HachikoWorld {
     this.snowPoints.visible = false;
     scene.add(this.snowPoints);
 
-    // Drifting spring sakura petals (Shot 2 & 3)
+    // Drifting spring sakura petals (Shot 2 & 3) — seeded deterministically
     const petalCount = 70;
+    this.sakuraBase = new Float32Array(petalCount * 3);
     this.sakuraPos = new Float32Array(petalCount * 3);
     this.sakuraVel = new Float32Array(petalCount);
     for (let i = 0; i < petalCount; i++) {
-      this.sakuraPos[i * 3] = (Math.random() - 0.5) * 20;
-      this.sakuraPos[i * 3 + 1] = 0.4 + Math.random() * 6;
-      this.sakuraPos[i * 3 + 2] = -10 + Math.random() * 12;
-      this.sakuraVel[i] = 0.4 + Math.random() * 0.6;
+      const rx = ((Math.sin(i * 19.31 + 3.1) * 43758.5453) % 1 + 1) % 1;
+      const ry = ((Math.sin(i * 53.17 + 1.9) * 43758.5453) % 1 + 1) % 1;
+      const rz = ((Math.sin(i * 83.41 + 5.2) * 43758.5453) % 1 + 1) % 1;
+      const rv = ((Math.sin(i * 27.63 + 2.4) * 43758.5453) % 1 + 1) % 1;
+      this.sakuraBase[i * 3] = (rx - 0.5) * 20;
+      this.sakuraBase[i * 3 + 1] = 0.4 + ry * 6;
+      this.sakuraBase[i * 3 + 2] = -10 + rz * 12;
+      this.sakuraPos[i * 3] = this.sakuraBase[i * 3];
+      this.sakuraPos[i * 3 + 1] = this.sakuraBase[i * 3 + 1];
+      this.sakuraPos[i * 3 + 2] = this.sakuraBase[i * 3 + 2];
+      this.sakuraVel[i] = 0.4 + rv * 0.6;
     }
     const sakuraGeo = new THREE.BufferGeometry();
     sakuraGeo.setAttribute("position", new THREE.BufferAttribute(this.sakuraPos, 3));
@@ -525,15 +550,15 @@ export class HachikoWorld {
 
   resize() {
     if (this._disposed) return;
-    const w = Math.max(1, this.container.clientWidth || window.innerWidth);
-    const h = Math.max(1, this.container.clientHeight || window.innerHeight);
+    const w = this.fixedSize?.width ?? Math.max(1, this.container.clientWidth || window.innerWidth);
+    const h = this.fixedSize?.height ?? Math.max(1, this.container.clientHeight || window.innerHeight);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
     this.composer?.setSize(w, h);
   }
 
-  renderAt(t: number, dt: number, inspectOrbit: boolean): WorldFrameInfo {
+  renderAt(t: number, _dt: number, inspectOrbit: boolean): WorldFrameInfo {
     if (this._disposed) {
       return { shotId: 1, flashAlpha: 0, isSoftwareGl: this.isSoftwareGl };
     }
@@ -546,39 +571,32 @@ export class HachikoWorld {
     const wx = weatherAt(t);
     TONE.uSnow.value = wx.snow * 0.92;
 
-    // Snow Particles
+    // Snow Particles (deterministic in t)
     this.snowPoints.visible = wx.snow > 0.02;
     this.snowMat.opacity = wx.snow * 0.92;
     if (this.snowPoints.visible) {
       const count = this.snowVel.length;
-      const step = Math.min(0.08, Math.max(0.008, dt));
       for (let i = 0; i < count; i++) {
-        let y = this.snowPos[i * 3 + 1] - this.snowVel[i] * step * 2.2;
-        let x = this.snowPos[i * 3] + Math.sin(t * 2.4 + i) * step * 0.55;
-        if (y < 0.05) {
-          y = 7.5;
-          x = (Math.sin(i * 73.1 + t) * 0.5) * 18;
-        }
+        const yRaw = this.snowBase[i * 3 + 1] - t * this.snowVel[i] * 2.2;
+        const y = 0.05 + (((yRaw % 7.5) + 7.5) % 7.5);
+        const x = this.snowBase[i * 3] + Math.sin(t * 2.4 + i) * 0.45;
         this.snowPos[i * 3] = x;
         this.snowPos[i * 3 + 1] = y;
       }
       (this.snowPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     }
 
-    // Spring Sakura Petals in Shots 2 & 3
+    // Spring Sakura Petals in Shots 2 & 3 (deterministic in t)
     const sakuraAlpha = shot.id === 2 ? smooth((t - CUES.FLASH_TO_1924) / 1.2) : shot.id === 3 ? Math.max(0, 1 - (t - CUES.SPRING_DAY) / 3) : 0;
     this.sakuraPoints.visible = sakuraAlpha > 0.02;
     this.sakuraMat.opacity = sakuraAlpha * 0.85;
     if (this.sakuraPoints.visible) {
       const count = this.sakuraVel.length;
-      const step = Math.min(0.08, Math.max(0.008, dt));
       for (let i = 0; i < count; i++) {
-        let y = this.sakuraPos[i * 3 + 1] - this.sakuraVel[i] * step * 0.9;
-        let x = this.sakuraPos[i * 3] + step * 0.85 + Math.cos(t * 1.8 + i) * step * 0.35;
-        if (y < 0.05 || x > 11) {
-          y = 6.2;
-          x = -10 + ((i * 37) % 20);
-        }
+        const yRaw = this.sakuraBase[i * 3 + 1] - t * this.sakuraVel[i] * 0.9;
+        const xRaw = this.sakuraBase[i * 3] + t * 0.85;
+        const y = 0.08 + (((yRaw % 6.2) + 6.2) % 6.2);
+        const x = -10 + ((((xRaw + 10) % 21) + 21) % 21) + Math.cos(t * 1.8 + i) * 0.25;
         this.sakuraPos[i * 3] = x;
         this.sakuraPos[i * 3 + 1] = y;
       }

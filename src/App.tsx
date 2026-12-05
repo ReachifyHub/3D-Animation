@@ -27,21 +27,58 @@ function formatClock(sec: number): string {
   return `${mins}:${rem.toString().padStart(2, "0")}`;
 }
 
-function pickSupportedRecorderMime(): { mimeType: string; ext: string } {
-  const candidates = [
-    { mimeType: "video/mp4;codecs=avc1,mp4a.40.2", ext: "mp4" },
-    { mimeType: "video/mp4", ext: "mp4" },
+interface RecorderCandidate {
+  mimeType: string;
+  ext: string;
+}
+
+interface ReadyDownload {
+  url: string;
+  filename: string;
+  sizeMb: string;
+  ext: string;
+}
+
+function getRecorderCandidates(): RecorderCandidate[] {
+  const raw: RecorderCandidate[] = [
     { mimeType: "video/webm;codecs=vp9,opus", ext: "webm" },
     { mimeType: "video/webm;codecs=vp8,opus", ext: "webm" },
     { mimeType: "video/webm", ext: "webm" },
+    { mimeType: "video/mp4;codecs=avc1,mp4a.40.2", ext: "mp4" },
+    { mimeType: "video/mp4", ext: "mp4" },
+    { mimeType: "", ext: "webm" },
   ];
-  if (typeof MediaRecorder === "undefined") {
-    return { mimeType: "", ext: "webm" };
+  if (typeof MediaRecorder === "undefined") return [];
+  return raw.filter((c) => !c.mimeType || MediaRecorder.isTypeSupported(c.mimeType));
+}
+
+function createBestRecorder(
+  combined: MediaStream,
+  videoOnly: MediaStream,
+): { recorder: MediaRecorder; ext: string; mimeType: string; hasAudio: boolean } | null {
+  const candidates = getRecorderCandidates();
+  for (const streamAttempt of [
+    { stream: combined, hasAudio: combined.getAudioTracks().length > 0 },
+    { stream: videoOnly, hasAudio: false },
+  ]) {
+    for (const c of candidates) {
+      try {
+        const opts: MediaRecorderOptions = c.mimeType
+          ? { mimeType: c.mimeType, videoBitsPerSecond: 8_000_000 }
+          : { videoBitsPerSecond: 8_000_000 };
+        const recorder = new MediaRecorder(streamAttempt.stream, opts);
+        return {
+          recorder,
+          ext: c.ext,
+          mimeType: c.mimeType || recorder.mimeType || "video/webm",
+          hasAudio: streamAttempt.hasAudio,
+        };
+      } catch {
+        // Try next MIME/stream combination
+      }
+    }
   }
-  for (const c of candidates) {
-    if (MediaRecorder.isTypeSupported(c.mimeType)) return c;
-  }
-  return { mimeType: "", ext: "webm" };
+  return null;
 }
 
 export default function App() {
@@ -69,8 +106,10 @@ export default function App() {
   const [inspectOrbit, setInspectOrbit] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [showCaptions, setShowCaptions] = useState(false);
+  const [isPreparingExport, setIsPreparingExport] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [readyDownload, setReadyDownload] = useState<ReadyDownload | null>(null);
 
   playingRef.current = isPlaying;
   inspectRef.current = inspectOrbit;
@@ -112,6 +151,12 @@ export default function App() {
           if (timeRef.current >= AUDIO_DURATION) {
             playingRef.current = false;
             setIsPlaying(false);
+            const rec = recorderRef.current;
+            if (rec && rec.state !== "inactive") {
+              setTimeout(() => {
+                if (rec.state !== "inactive") rec.stop();
+              }, 220);
+            }
           }
         }
       }
@@ -230,11 +275,23 @@ export default function App() {
     });
   }, []);
 
+  const clearReadyDownload = useCallback(() => {
+    setReadyDownload((prev) => {
+      if (prev) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+  }, []);
+
   const cancelExport = useCallback(() => {
     exportAbortRef.current = true;
+    setIsPreparingExport(false);
     const rec = recorderRef.current;
     if (rec && rec.state !== "inactive") {
-      rec.stop();
+      try {
+        rec.stop();
+      } catch {
+        // Ignore stop errors
+      }
     }
     audioRef.current?.pause();
     setIsPlaying(false);
@@ -244,80 +301,122 @@ export default function App() {
   const startVideoExport = useCallback(async () => {
     const world = worldRef.current;
     const audio = audioRef.current;
-    if (!world || !audio || exportingRef.current) return;
+    if (!world || !audio || exportingRef.current || isPreparingExport) return;
 
-    const { mimeType, ext } = pickSupportedRecorderMime();
     if (typeof MediaRecorder === "undefined" || typeof world.canvas.captureStream !== "function") {
-      setExportNotice("Video recording is not supported in this browser.");
+      setExportNotice("Video recording is not supported in this browser. Try desktop Chrome/Edge or render via Remotion.");
       return;
     }
 
+    clearReadyDownload();
     setExportNotice(null);
+    setIsPreparingExport(true);
     exportAbortRef.current = false;
 
-    const sfx = ensureSfx();
-    if (!sfx) return;
-    sfx.unlock();
-    await sfx.prepare();
-
-    // Ensure audio & SFX are active for the exported video track
-    setMuted(false);
-    audio.muted = false;
-    sfx.setMuted(false);
-
-    // Force 1x cinematic playback cleanly from 0:00 for exact frame/audio parity
-    setInspectOrbit(false);
-    setPlaybackRate(1);
-    audio.playbackRate = 1;
-    sfx.setPlaybackRate(1);
-    audio.pause();
-    timeRef.current = 0;
-    audio.currentTime = 0;
-    setCurrentTime(0);
-    sfx.resetAt(0);
-    setHasStarted(true);
-
-    const videoStream = world.canvas.captureStream(30);
-    const audioStream = sfx.getCaptureAudioStream();
-    const combined = new MediaStream([
-      ...videoStream.getVideoTracks(),
-      ...audioStream.getAudioTracks(),
-    ]);
-
-    const chunks: BlobPart[] = [];
-    const options: MediaRecorderOptions = mimeType
-      ? { mimeType, videoBitsPerSecond: 8_000_000 }
-      : { videoBitsPerSecond: 8_000_000 };
-
-    const rec = new MediaRecorder(combined, options);
-    recorderRef.current = rec;
-    rec.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-    };
-    rec.onstop = () => {
-      recorderRef.current = null;
-      setIsExporting(false);
-      if (exportAbortRef.current) return;
-      const blob = new Blob(chunks, { type: mimeType || "video/webm" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `hachiko-every-afternoon-at-three.${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-    };
-
-    setIsExporting(true);
-    rec.start(250);
     try {
-      await audio.play();
-    } catch {
-      // Continue silently if blocked
+      const sfx = ensureSfx();
+      if (!sfx) {
+        setExportNotice("Audio engine could not initialize for recording.");
+        setIsPreparingExport(false);
+        return;
+      }
+
+      // Resume AudioContext and finish preparing score + foley before starting capture
+      await Promise.race([
+        sfx.unlockAsync(),
+        new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+      ]);
+
+      // Ensure audio & SFX are active for the exported video track
+      setMuted(false);
+      audio.muted = false;
+      sfx.setMuted(false);
+
+      // Force 1x cinematic playback cleanly from 0:00 for exact frame/audio parity
+      setInspectOrbit(false);
+      setPlaybackRate(1);
+      audio.playbackRate = 1;
+      sfx.setPlaybackRate(1);
+      audio.pause();
+      timeRef.current = 0;
+      audio.currentTime = 0;
+      setCurrentTime(0);
+      sfx.resetAt(0);
+      setHasStarted(true);
+
+      const videoStream = world.canvas.captureStream(30);
+      const audioStream = sfx.getCaptureAudioStream();
+      const combined = new MediaStream([
+        ...videoStream.getVideoTracks(),
+        ...audioStream.getAudioTracks(),
+      ]);
+
+      const picked = createBestRecorder(combined, videoStream);
+      if (!picked) {
+        setExportNotice("Your browser refused WebM/MP4 MediaRecorder creation.");
+        setIsPreparingExport(false);
+        return;
+      }
+
+      const { recorder: rec, ext, mimeType } = picked;
+      const chunks: BlobPart[] = [];
+      recorderRef.current = rec;
+
+      rec.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      rec.onerror = () => {
+        recorderRef.current = null;
+        setIsExporting(false);
+        setIsPreparingExport(false);
+        setExportNotice("Browser recorder encountered an encoding error.");
+      };
+      rec.onstop = () => {
+        recorderRef.current = null;
+        setIsExporting(false);
+        setIsPreparingExport(false);
+        if (exportAbortRef.current) return;
+
+        const blob = new Blob(chunks, { type: mimeType || "video/webm" });
+        if (blob.size < 1024) {
+          setExportNotice("Recorded video was empty. Keep this browser tab visible while exporting.");
+          return;
+        }
+        const filename = `hachiko-every-afternoon-at-three.${ext}`;
+        const url = URL.createObjectURL(blob);
+        const sizeMb = (blob.size / (1024 * 1024)).toFixed(1);
+        setReadyDownload({ url, filename, sizeMb, ext });
+
+        // Try immediate download; if blocked by iframe/async policy, user still has the direct Save button
+        try {
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } catch {
+          // Direct Save button remains visible in the banner
+        }
+      };
+
+      rec.start(250);
+      setIsPreparingExport(false);
+      setIsExporting(true);
+
+      try {
+        await audio.play();
+      } catch {
+        // Fallback dt clock in tick() still advances and stops recorder at AUDIO_DURATION
+      }
+      setIsPlaying(true);
+    } catch (err) {
+      recorderRef.current = null;
+      setIsPreparingExport(false);
+      setIsExporting(false);
+      setExportNotice(err instanceof Error ? `Video export failed: ${err.message}` : "Video export failed.");
     }
-    setIsPlaying(true);
-  }, [ensureSfx]);
+  }, [clearReadyDownload, ensureSfx, isPreparingExport]);
 
   // Stop active video export smoothly right when narration finishes at 82.486s
   const handleAudioEnded = useCallback(() => {
@@ -425,11 +524,12 @@ export default function App() {
               </button>
               <button
                 type="button"
+                disabled={isPreparingExport || isExporting}
                 onClick={() => void startVideoExport()}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#e8b25d]/50 hover:bg-[#e8b25d]/15 text-[#f6efe2] font-sans font-medium text-sm transition cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#e8b25d]/50 hover:bg-[#e8b25d]/15 disabled:opacity-60 text-[#f6efe2] font-sans font-medium text-sm transition cursor-pointer"
               >
                 <Download className="w-4 h-4 text-[#ebb665]" />
-                Download Video
+                {isPreparingExport ? "Preparing Recorder…" : "Download Video"}
               </button>
             </div>
           </div>
@@ -450,6 +550,42 @@ export default function App() {
 
       {/* Compact Collapsible Bottom Dock */}
       <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[min(95vw,900px)]">
+        {isExporting && (
+          <div
+            className="mb-2 px-3 py-1.5 rounded-md border border-[#e8b25d]/45 text-xs font-sans text-[#f8d79b] text-center"
+            style={{ backgroundColor: "rgba(24, 18, 30, 0.94)" }}
+          >
+            Recording live video &amp; audio ({exportPct}% · {formatClock(currentTime)} / {formatClock(AUDIO_DURATION)}) — keep this tab open until complete.
+          </div>
+        )}
+        {readyDownload && !isExporting && (
+          <div
+            className="mb-2 px-3.5 py-2 rounded-lg border border-[#6bd69b]/55 flex flex-wrap items-center justify-between gap-2 text-xs font-sans text-[#eafbf1] shadow-lg"
+            style={{ backgroundColor: "rgba(18, 32, 26, 0.95)" }}
+          >
+            <span>
+              Video recorded ({readyDownload.sizeMb} MB · .{readyDownload.ext}). Click Save if it did not download automatically:
+            </span>
+            <div className="flex items-center gap-2">
+              <a
+                href={readyDownload.url}
+                download={readyDownload.filename}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#6bd69b] hover:bg-[#82e2ac] text-[#112018] font-semibold"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Save Video (.{readyDownload.ext})
+              </a>
+              <button
+                type="button"
+                onClick={clearReadyDownload}
+                className="p-1 rounded hover:bg-white/10 text-[#eafbf1]/75 cursor-pointer"
+                aria-label="Dismiss saved video notice"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
         {exportNotice && (
           <div
             className="mb-2 px-3 py-1.5 rounded-md border border-[#e8b25d]/40 text-xs font-sans text-[#f8d79b] text-center"
@@ -591,12 +727,13 @@ export default function App() {
                 ) : (
                   <button
                     type="button"
+                    disabled={isPreparingExport}
                     onClick={() => void startVideoExport()}
                     title="Record & download video with narration + sound effects"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#e8b25d]/45 text-[#f5d08a] hover:bg-[#e8b25d]/15 font-medium cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#e8b25d]/45 text-[#f5d08a] hover:bg-[#e8b25d]/15 disabled:opacity-60 font-medium cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Download Video
+                    {isPreparingExport ? "Preparing…" : "Download Video"}
                   </button>
                 )}
                 <button

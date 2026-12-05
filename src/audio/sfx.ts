@@ -154,6 +154,17 @@ export class StorySfxEngine {
     void this.prepare();
   }
 
+  async unlockAsync(): Promise<void> {
+    if (this.ctx.state === "suspended") {
+      try {
+        await this.ctx.resume();
+      } catch {
+        // Ignore resume rejection if blocked
+      }
+    }
+    await this.prepare();
+  }
+
   setMuted(m: boolean) {
     this.muted = m;
     this.pipe.master.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.02);
