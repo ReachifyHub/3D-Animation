@@ -1,0 +1,1502 @@
+{
+  "transcript": "Every afternoon at three, a dog walked to a Tokyo station for a man who never returned. In 1924, a Tokyo professor adopted a golden puppy named Hachiko. Each morning, Hachiko walked him to the gate and waited for his afternoon train. Then one spring day, the professor suffered a sudden stroke at work and died. Relatives moved Hachiko across town, yet he escaped and trotted straight back to the station. He still showed up at 03:00 the next day, watching every passenger exit. Station workers tried chasing him away, convinced a stray mutt couldn't read a schedule. Soon, commuters realized his internal clock was more reliable than the actual train timetable through summer heat and winter snow. He sat on those same bricks for nine years. You see, dogs don't track time on a wristwatch. Hachiko measured the day by fading street smells and the rumble of the afternoon express. To him, every sliding door meant his best friend might finally step outside. Eventually, a newspaper shared his story, and strangers traveled across Japan just to bring him treats. The very communitors who once shooed him away funded a bronze statue right in his spot. Hachiko attended his own unveiling, then sat beside that statue for another year, still watching the gate.",
+  "duration": 0,
+  "words": [
+    {
+      "word": "every",
+      "start": 0.0,
+      "end": 0.39999998,
+      "confidence": 0.9970703,
+      "punctuated_word": "Every"
+    },
+    {
+      "word": "afternoon",
+      "start": 0.39999998,
+      "end": 0.96,
+      "confidence": 1.0,
+      "punctuated_word": "afternoon"
+    },
+    {
+      "word": "at",
+      "start": 0.96,
+      "end": 1.28,
+      "confidence": 0.99609375,
+      "punctuated_word": "at"
+    },
+    {
+      "word": "three",
+      "start": 1.28,
+      "end": 1.9199998,
+      "confidence": 0.81933594,
+      "punctuated_word": "three,"
+    },
+    {
+      "word": "a",
+      "start": 2.24,
+      "end": 2.48,
+      "confidence": 1.0,
+      "punctuated_word": "a"
+    },
+    {
+      "word": "dog",
+      "start": 2.48,
+      "end": 3.04,
+      "confidence": 1.0,
+      "punctuated_word": "dog"
+    },
+    {
+      "word": "walked",
+      "start": 3.04,
+      "end": 3.36,
+      "confidence": 0.98535156,
+      "punctuated_word": "walked"
+    },
+    {
+      "word": "to",
+      "start": 3.36,
+      "end": 3.52,
+      "confidence": 1.0,
+      "punctuated_word": "to"
+    },
+    {
+      "word": "a",
+      "start": 3.52,
+      "end": 3.6799998,
+      "confidence": 0.99902344,
+      "punctuated_word": "a"
+    },
+    {
+      "word": "tokyo",
+      "start": 3.6799998,
+      "end": 4.08,
+      "confidence": 1.0,
+      "punctuated_word": "Tokyo"
+    },
+    {
+      "word": "station",
+      "start": 4.08,
+      "end": 4.88,
+      "confidence": 0.890625,
+      "punctuated_word": "station"
+    },
+    {
+      "word": "for",
+      "start": 5.12,
+      "end": 5.3599997,
+      "confidence": 0.96533203,
+      "punctuated_word": "for"
+    },
+    {
+      "word": "a",
+      "start": 5.3599997,
+      "end": 5.6,
+      "confidence": 1.0,
+      "punctuated_word": "a"
+    },
+    {
+      "word": "man",
+      "start": 5.6,
+      "end": 5.8399997,
+      "confidence": 1.0,
+      "punctuated_word": "man"
+    },
+    {
+      "word": "who",
+      "start": 5.8399997,
+      "end": 6.08,
+      "confidence": 1.0,
+      "punctuated_word": "who"
+    },
+    {
+      "word": "never",
+      "start": 6.08,
+      "end": 6.3999996,
+      "confidence": 1.0,
+      "punctuated_word": "never"
+    },
+    {
+      "word": "returned",
+      "start": 6.3999996,
+      "end": 6.8799996,
+      "confidence": 0.99609375,
+      "punctuated_word": "returned."
+    },
+    {
+      "word": "in",
+      "start": 6.8799996,
+      "end": 7.12,
+      "confidence": 0.99902344,
+      "punctuated_word": "In"
+    },
+    {
+      "word": "1924",
+      "start": 7.12,
+      "end": 8.24,
+      "confidence": 0.9955241,
+      "punctuated_word": "1924,"
+    },
+    {
+      "word": "a",
+      "start": 8.48,
+      "end": 8.639999,
+      "confidence": 0.99902344,
+      "punctuated_word": "a"
+    },
+    {
+      "word": "tokyo",
+      "start": 8.639999,
+      "end": 9.04,
+      "confidence": 1.0,
+      "punctuated_word": "Tokyo"
+    },
+    {
+      "word": "professor",
+      "start": 9.04,
+      "end": 9.679999,
+      "confidence": 0.97802734,
+      "punctuated_word": "professor"
+    },
+    {
+      "word": "adopted",
+      "start": 9.679999,
+      "end": 10.16,
+      "confidence": 1.0,
+      "punctuated_word": "adopted"
+    },
+    {
+      "word": "a",
+      "start": 10.16,
+      "end": 10.4,
+      "confidence": 1.0,
+      "punctuated_word": "a"
+    },
+    {
+      "word": "golden",
+      "start": 10.4,
+      "end": 10.8,
+      "confidence": 0.9951172,
+      "punctuated_word": "golden"
+    },
+    {
+      "word": "puppy",
+      "start": 10.8,
+      "end": 11.36,
+      "confidence": 0.99902344,
+      "punctuated_word": "puppy"
+    },
+    {
+      "word": "named",
+      "start": 11.36,
+      "end": 11.679999,
+      "confidence": 0.9892578,
+      "punctuated_word": "named"
+    },
+    {
+      "word": "hachiko",
+      "start": 11.679999,
+      "end": 12.48,
+      "confidence": 0.9911133,
+      "punctuated_word": "Hachiko."
+    },
+    {
+      "word": "each",
+      "start": 12.48,
+      "end": 12.719999,
+      "confidence": 1.0,
+      "punctuated_word": "Each"
+    },
+    {
+      "word": "morning",
+      "start": 12.719999,
+      "end": 13.28,
+      "confidence": 0.9511719,
+      "punctuated_word": "morning,"
+    },
+    {
+      "word": "hachiko",
+      "start": 13.28,
+      "end": 13.84,
+      "confidence": 1.0,
+      "punctuated_word": "Hachiko"
+    },
+    {
+      "word": "walked",
+      "start": 13.84,
+      "end": 14.16,
+      "confidence": 1.0,
+      "punctuated_word": "walked"
+    },
+    {
+      "word": "him",
+      "start": 14.16,
+      "end": 14.32,
+      "confidence": 0.9658203,
+      "punctuated_word": "him"
+    },
+    {
+      "word": "to",
+      "start": 14.32,
+      "end": 14.4,
+      "confidence": 0.99902344,
+      "punctuated_word": "to"
+    },
+    {
+      "word": "the",
+      "start": 14.4,
+      "end": 14.559999,
+      "confidence": 1.0,
+      "punctuated_word": "the"
+    },
+    {
+      "word": "gate",
+      "start": 14.559999,
+      "end": 14.96,
+      "confidence": 1.0,
+      "punctuated_word": "gate"
+    },
+    {
+      "word": "and",
+      "start": 15.075,
+      "end": 15.3949995,
+      "confidence": 0.9550781,
+      "punctuated_word": "and"
+    },
+    {
+      "word": "waited",
+      "start": 15.3949995,
+      "end": 15.795,
+      "confidence": 1.0,
+      "punctuated_word": "waited"
+    },
+    {
+      "word": "for",
+      "start": 15.795,
+      "end": 15.875,
+      "confidence": 1.0,
+      "punctuated_word": "for"
+    },
+    {
+      "word": "his",
+      "start": 15.875,
+      "end": 16.115,
+      "confidence": 0.99902344,
+      "punctuated_word": "his"
+    },
+    {
+      "word": "afternoon",
+      "start": 16.115,
+      "end": 16.595,
+      "confidence": 1.0,
+      "punctuated_word": "afternoon"
+    },
+    {
+      "word": "train",
+      "start": 16.595,
+      "end": 17.154999,
+      "confidence": 0.99316406,
+      "punctuated_word": "train."
+    },
+    {
+      "word": "then",
+      "start": 17.154999,
+      "end": 17.555,
+      "confidence": 1.0,
+      "punctuated_word": "Then"
+    },
+    {
+      "word": "one",
+      "start": 17.555,
+      "end": 17.875,
+      "confidence": 0.6381836,
+      "punctuated_word": "one"
+    },
+    {
+      "word": "spring",
+      "start": 17.875,
+      "end": 18.275,
+      "confidence": 0.99316406,
+      "punctuated_word": "spring"
+    },
+    {
+      "word": "day",
+      "start": 18.275,
+      "end": 18.835,
+      "confidence": 0.9838867,
+      "punctuated_word": "day,"
+    },
+    {
+      "word": "the",
+      "start": 19.154999,
+      "end": 19.314999,
+      "confidence": 0.99902344,
+      "punctuated_word": "the"
+    },
+    {
+      "word": "professor",
+      "start": 19.314999,
+      "end": 19.635,
+      "confidence": 0.9658203,
+      "punctuated_word": "professor"
+    },
+    {
+      "word": "suffered",
+      "start": 19.635,
+      "end": 20.115,
+      "confidence": 1.0,
+      "punctuated_word": "suffered"
+    },
+    {
+      "word": "a",
+      "start": 20.115,
+      "end": 20.355,
+      "confidence": 0.99902344,
+      "punctuated_word": "a"
+    },
+    {
+      "word": "sudden",
+      "start": 20.355,
+      "end": 20.675,
+      "confidence": 1.0,
+      "punctuated_word": "sudden"
+    },
+    {
+      "word": "stroke",
+      "start": 20.675,
+      "end": 20.994999,
+      "confidence": 0.99902344,
+      "punctuated_word": "stroke"
+    },
+    {
+      "word": "at",
+      "start": 20.994999,
+      "end": 21.235,
+      "confidence": 1.0,
+      "punctuated_word": "at"
+    },
+    {
+      "word": "work",
+      "start": 21.235,
+      "end": 21.794998,
+      "confidence": 1.0,
+      "punctuated_word": "work"
+    },
+    {
+      "word": "and",
+      "start": 22.035,
+      "end": 22.275,
+      "confidence": 0.94921875,
+      "punctuated_word": "and"
+    },
+    {
+      "word": "died",
+      "start": 22.275,
+      "end": 22.755,
+      "confidence": 0.9995117,
+      "punctuated_word": "died."
+    },
+    {
+      "word": "relatives",
+      "start": 22.755,
+      "end": 23.235,
+      "confidence": 0.9970703,
+      "punctuated_word": "Relatives"
+    },
+    {
+      "word": "moved",
+      "start": 23.235,
+      "end": 23.555,
+      "confidence": 1.0,
+      "punctuated_word": "moved"
+    },
+    {
+      "word": "hachiko",
+      "start": 23.555,
+      "end": 24.195,
+      "confidence": 1.0,
+      "punctuated_word": "Hachiko"
+    },
+    {
+      "word": "across",
+      "start": 24.195,
+      "end": 24.595,
+      "confidence": 1.0,
+      "punctuated_word": "across"
+    },
+    {
+      "word": "town",
+      "start": 24.595,
+      "end": 25.154999,
+      "confidence": 0.9160156,
+      "punctuated_word": "town,"
+    },
+    {
+      "word": "yet",
+      "start": 25.314999,
+      "end": 25.474998,
+      "confidence": 0.99316406,
+      "punctuated_word": "yet"
+    },
+    {
+      "word": "he",
+      "start": 25.474998,
+      "end": 25.715,
+      "confidence": 0.9970703,
+      "punctuated_word": "he"
+    },
+    {
+      "word": "escaped",
+      "start": 25.715,
+      "end": 26.275,
+      "confidence": 1.0,
+      "punctuated_word": "escaped"
+    },
+    {
+      "word": "and",
+      "start": 26.275,
+      "end": 26.515,
+      "confidence": 0.9873047,
+      "punctuated_word": "and"
+    },
+    {
+      "word": "trotted",
+      "start": 26.515,
+      "end": 27.075,
+      "confidence": 0.9375,
+      "punctuated_word": "trotted"
+    },
+    {
+      "word": "straight",
+      "start": 27.075,
+      "end": 27.555,
+      "confidence": 1.0,
+      "punctuated_word": "straight"
+    },
+    {
+      "word": "back",
+      "start": 27.555,
+      "end": 27.715,
+      "confidence": 1.0,
+      "punctuated_word": "back"
+    },
+    {
+      "word": "to",
+      "start": 27.715,
+      "end": 27.955,
+      "confidence": 1.0,
+      "punctuated_word": "to"
+    },
+    {
+      "word": "the",
+      "start": 27.955,
+      "end": 28.035,
+      "confidence": 1.0,
+      "punctuated_word": "the"
+    },
+    {
+      "word": "station",
+      "start": 28.035,
+      "end": 28.355,
+      "confidence": 1.0,
+      "punctuated_word": "station."
+    },
+    {
+      "word": "he",
+      "start": 29.02,
+      "end": 29.34,
+      "confidence": 1.0,
+      "punctuated_word": "He"
+    },
+    {
+      "word": "still",
+      "start": 29.34,
+      "end": 29.58,
+      "confidence": 1.0,
+      "punctuated_word": "still"
+    },
+    {
+      "word": "showed",
+      "start": 29.58,
+      "end": 29.82,
+      "confidence": 1.0,
+      "punctuated_word": "showed"
+    },
+    {
+      "word": "up",
+      "start": 29.82,
+      "end": 29.980001,
+      "confidence": 0.99902344,
+      "punctuated_word": "up"
+    },
+    {
+      "word": "at",
+      "start": 29.980001,
+      "end": 30.140001,
+      "confidence": 0.99902344,
+      "punctuated_word": "at"
+    },
+    {
+      "word": "03:00",
+      "start": 30.140001,
+      "end": 30.7,
+      "confidence": 0.9951986,
+      "punctuated_word": "03:00"
+    },
+    {
+      "word": "the",
+      "start": 30.7,
+      "end": 31.02,
+      "confidence": 0.9951172,
+      "punctuated_word": "the"
+    },
+    {
+      "word": "next",
+      "start": 31.02,
+      "end": 31.26,
+      "confidence": 1.0,
+      "punctuated_word": "next"
+    },
+    {
+      "word": "day",
+      "start": 31.26,
+      "end": 31.74,
+      "confidence": 0.8078613,
+      "punctuated_word": "day,"
+    },
+    {
+      "word": "watching",
+      "start": 31.98,
+      "end": 32.46,
+      "confidence": 1.0,
+      "punctuated_word": "watching"
+    },
+    {
+      "word": "every",
+      "start": 32.46,
+      "end": 32.86,
+      "confidence": 1.0,
+      "punctuated_word": "every"
+    },
+    {
+      "word": "passenger",
+      "start": 32.86,
+      "end": 33.34,
+      "confidence": 1.0,
+      "punctuated_word": "passenger"
+    },
+    {
+      "word": "exit",
+      "start": 33.34,
+      "end": 33.9,
+      "confidence": 0.9863281,
+      "punctuated_word": "exit."
+    },
+    {
+      "word": "station",
+      "start": 33.9,
+      "end": 34.22,
+      "confidence": 1.0,
+      "punctuated_word": "Station"
+    },
+    {
+      "word": "workers",
+      "start": 34.22,
+      "end": 34.54,
+      "confidence": 0.99902344,
+      "punctuated_word": "workers"
+    },
+    {
+      "word": "tried",
+      "start": 34.54,
+      "end": 34.86,
+      "confidence": 0.9951172,
+      "punctuated_word": "tried"
+    },
+    {
+      "word": "chasing",
+      "start": 34.86,
+      "end": 35.18,
+      "confidence": 1.0,
+      "punctuated_word": "chasing"
+    },
+    {
+      "word": "him",
+      "start": 35.18,
+      "end": 35.34,
+      "confidence": 0.9970703,
+      "punctuated_word": "him"
+    },
+    {
+      "word": "away",
+      "start": 35.34,
+      "end": 35.98,
+      "confidence": 0.9147949,
+      "punctuated_word": "away,"
+    },
+    {
+      "word": "convinced",
+      "start": 35.98,
+      "end": 36.3,
+      "confidence": 1.0,
+      "punctuated_word": "convinced"
+    },
+    {
+      "word": "a",
+      "start": 36.3,
+      "end": 36.54,
+      "confidence": 0.98828125,
+      "punctuated_word": "a"
+    },
+    {
+      "word": "stray",
+      "start": 36.54,
+      "end": 36.86,
+      "confidence": 1.0,
+      "punctuated_word": "stray"
+    },
+    {
+      "word": "mutt",
+      "start": 36.86,
+      "end": 37.18,
+      "confidence": 0.9946289,
+      "punctuated_word": "mutt"
+    },
+    {
+      "word": "couldn't",
+      "start": 37.18,
+      "end": 37.5,
+      "confidence": 0.9995117,
+      "punctuated_word": "couldn't"
+    },
+    {
+      "word": "read",
+      "start": 37.5,
+      "end": 37.74,
+      "confidence": 0.99902344,
+      "punctuated_word": "read"
+    },
+    {
+      "word": "a",
+      "start": 37.74,
+      "end": 37.9,
+      "confidence": 0.9165039,
+      "punctuated_word": "a"
+    },
+    {
+      "word": "schedule",
+      "start": 37.9,
+      "end": 38.46,
+      "confidence": 0.99902344,
+      "punctuated_word": "schedule."
+    },
+    {
+      "word": "soon",
+      "start": 39.02,
+      "end": 39.58,
+      "confidence": 0.9645996,
+      "punctuated_word": "Soon,"
+    },
+    {
+      "word": "commuters",
+      "start": 39.58,
+      "end": 40.14,
+      "confidence": 0.99658203,
+      "punctuated_word": "commuters"
+    },
+    {
+      "word": "realized",
+      "start": 40.14,
+      "end": 40.62,
+      "confidence": 0.99902344,
+      "punctuated_word": "realized"
+    },
+    {
+      "word": "his",
+      "start": 40.62,
+      "end": 41.1,
+      "confidence": 0.9970703,
+      "punctuated_word": "his"
+    },
+    {
+      "word": "internal",
+      "start": 41.1,
+      "end": 41.58,
+      "confidence": 1.0,
+      "punctuated_word": "internal"
+    },
+    {
+      "word": "clock",
+      "start": 41.58,
+      "end": 41.98,
+      "confidence": 1.0,
+      "punctuated_word": "clock"
+    },
+    {
+      "word": "was",
+      "start": 41.98,
+      "end": 42.22,
+      "confidence": 1.0,
+      "punctuated_word": "was"
+    },
+    {
+      "word": "more",
+      "start": 42.22,
+      "end": 42.46,
+      "confidence": 1.0,
+      "punctuated_word": "more"
+    },
+    {
+      "word": "reliable",
+      "start": 42.46,
+      "end": 42.940002,
+      "confidence": 1.0,
+      "punctuated_word": "reliable"
+    },
+    {
+      "word": "than",
+      "start": 42.940002,
+      "end": 43.18,
+      "confidence": 0.99902344,
+      "punctuated_word": "than"
+    },
+    {
+      "word": "the",
+      "start": 43.18,
+      "end": 43.34,
+      "confidence": 0.99902344,
+      "punctuated_word": "the"
+    },
+    {
+      "word": "actual",
+      "start": 43.34,
+      "end": 43.82,
+      "confidence": 1.0,
+      "punctuated_word": "actual"
+    },
+    {
+      "word": "train",
+      "start": 43.82,
+      "end": 44.14,
+      "confidence": 1.0,
+      "punctuated_word": "train"
+    },
+    {
+      "word": "timetable",
+      "start": 44.14,
+      "end": 44.78,
+      "confidence": 0.98535156,
+      "punctuated_word": "timetable"
+    },
+    {
+      "word": "through",
+      "start": 44.835,
+      "end": 45.075,
+      "confidence": 0.96435547,
+      "punctuated_word": "through"
+    },
+    {
+      "word": "summer",
+      "start": 45.075,
+      "end": 45.475,
+      "confidence": 1.0,
+      "punctuated_word": "summer"
+    },
+    {
+      "word": "heat",
+      "start": 45.475,
+      "end": 46.035,
+      "confidence": 1.0,
+      "punctuated_word": "heat"
+    },
+    {
+      "word": "and",
+      "start": 46.114998,
+      "end": 46.355,
+      "confidence": 0.9633789,
+      "punctuated_word": "and"
+    },
+    {
+      "word": "winter",
+      "start": 46.355,
+      "end": 46.754997,
+      "confidence": 1.0,
+      "punctuated_word": "winter"
+    },
+    {
+      "word": "snow",
+      "start": 46.754997,
+      "end": 47.395,
+      "confidence": 0.9951172,
+      "punctuated_word": "snow."
+    },
+    {
+      "word": "he",
+      "start": 47.715,
+      "end": 47.875,
+      "confidence": 1.0,
+      "punctuated_word": "He"
+    },
+    {
+      "word": "sat",
+      "start": 47.875,
+      "end": 48.195,
+      "confidence": 1.0,
+      "punctuated_word": "sat"
+    },
+    {
+      "word": "on",
+      "start": 48.195,
+      "end": 48.434998,
+      "confidence": 1.0,
+      "punctuated_word": "on"
+    },
+    {
+      "word": "those",
+      "start": 48.434998,
+      "end": 48.675,
+      "confidence": 0.9980469,
+      "punctuated_word": "those"
+    },
+    {
+      "word": "same",
+      "start": 48.675,
+      "end": 48.995,
+      "confidence": 1.0,
+      "punctuated_word": "same"
+    },
+    {
+      "word": "bricks",
+      "start": 48.995,
+      "end": 49.315,
+      "confidence": 0.99902344,
+      "punctuated_word": "bricks"
+    },
+    {
+      "word": "for",
+      "start": 49.315,
+      "end": 49.795,
+      "confidence": 1.0,
+      "punctuated_word": "for"
+    },
+    {
+      "word": "nine",
+      "start": 49.795,
+      "end": 50.195,
+      "confidence": 1.0,
+      "punctuated_word": "nine"
+    },
+    {
+      "word": "years",
+      "start": 50.195,
+      "end": 50.754997,
+      "confidence": 0.99609375,
+      "punctuated_word": "years."
+    },
+    {
+      "word": "you",
+      "start": 50.754997,
+      "end": 51.074997,
+      "confidence": 0.9970703,
+      "punctuated_word": "You"
+    },
+    {
+      "word": "see",
+      "start": 51.074997,
+      "end": 51.315,
+      "confidence": 0.8029785,
+      "punctuated_word": "see,"
+    },
+    {
+      "word": "dogs",
+      "start": 51.315,
+      "end": 51.555,
+      "confidence": 1.0,
+      "punctuated_word": "dogs"
+    },
+    {
+      "word": "don't",
+      "start": 51.555,
+      "end": 51.795,
+      "confidence": 1.0,
+      "punctuated_word": "don't"
+    },
+    {
+      "word": "track",
+      "start": 51.795,
+      "end": 52.114998,
+      "confidence": 1.0,
+      "punctuated_word": "track"
+    },
+    {
+      "word": "time",
+      "start": 52.114998,
+      "end": 52.434998,
+      "confidence": 1.0,
+      "punctuated_word": "time"
+    },
+    {
+      "word": "on",
+      "start": 52.434998,
+      "end": 52.594997,
+      "confidence": 1.0,
+      "punctuated_word": "on"
+    },
+    {
+      "word": "a",
+      "start": 52.594997,
+      "end": 52.675,
+      "confidence": 0.9980469,
+      "punctuated_word": "a"
+    },
+    {
+      "word": "wristwatch",
+      "start": 52.675,
+      "end": 53.555,
+      "confidence": 0.94921875,
+      "punctuated_word": "wristwatch."
+    },
+    {
+      "word": "hachiko",
+      "start": 53.555,
+      "end": 54.114998,
+      "confidence": 0.9902344,
+      "punctuated_word": "Hachiko"
+    },
+    {
+      "word": "measured",
+      "start": 54.114998,
+      "end": 54.434998,
+      "confidence": 1.0,
+      "punctuated_word": "measured"
+    },
+    {
+      "word": "the",
+      "start": 54.434998,
+      "end": 54.595,
+      "confidence": 0.99902344,
+      "punctuated_word": "the"
+    },
+    {
+      "word": "day",
+      "start": 54.595,
+      "end": 54.754997,
+      "confidence": 1.0,
+      "punctuated_word": "day"
+    },
+    {
+      "word": "by",
+      "start": 54.754997,
+      "end": 54.995,
+      "confidence": 1.0,
+      "punctuated_word": "by"
+    },
+    {
+      "word": "fading",
+      "start": 54.995,
+      "end": 55.475,
+      "confidence": 1.0,
+      "punctuated_word": "fading"
+    },
+    {
+      "word": "street",
+      "start": 55.475,
+      "end": 55.875,
+      "confidence": 0.9951172,
+      "punctuated_word": "street"
+    },
+    {
+      "word": "smells",
+      "start": 55.875,
+      "end": 56.594997,
+      "confidence": 1.0,
+      "punctuated_word": "smells"
+    },
+    {
+      "word": "and",
+      "start": 56.675,
+      "end": 56.915,
+      "confidence": 0.8613281,
+      "punctuated_word": "and"
+    },
+    {
+      "word": "the",
+      "start": 56.915,
+      "end": 56.995,
+      "confidence": 1.0,
+      "punctuated_word": "the"
+    },
+    {
+      "word": "rumble",
+      "start": 56.995,
+      "end": 57.394997,
+      "confidence": 0.99853516,
+      "punctuated_word": "rumble"
+    },
+    {
+      "word": "of",
+      "start": 57.394997,
+      "end": 57.475,
+      "confidence": 1.0,
+      "punctuated_word": "of"
+    },
+    {
+      "word": "the",
+      "start": 57.475,
+      "end": 57.635,
+      "confidence": 0.99902344,
+      "punctuated_word": "the"
+    },
+    {
+      "word": "afternoon",
+      "start": 57.635,
+      "end": 58.114998,
+      "confidence": 0.9790039,
+      "punctuated_word": "afternoon"
+    },
+    {
+      "word": "express",
+      "start": 58.114998,
+      "end": 58.914997,
+      "confidence": 0.9975586,
+      "punctuated_word": "express."
+    },
+    {
+      "word": "to",
+      "start": 59.394997,
+      "end": 59.635,
+      "confidence": 1.0,
+      "punctuated_word": "To"
+    },
+    {
+      "word": "him",
+      "start": 59.635,
+      "end": 59.875,
+      "confidence": 0.9904785,
+      "punctuated_word": "him,"
+    },
+    {
+      "word": "every",
+      "start": 60.36,
+      "end": 60.68,
+      "confidence": 1.0,
+      "punctuated_word": "every"
+    },
+    {
+      "word": "sliding",
+      "start": 60.68,
+      "end": 61.079998,
+      "confidence": 1.0,
+      "punctuated_word": "sliding"
+    },
+    {
+      "word": "door",
+      "start": 61.079998,
+      "end": 61.32,
+      "confidence": 1.0,
+      "punctuated_word": "door"
+    },
+    {
+      "word": "meant",
+      "start": 61.32,
+      "end": 61.64,
+      "confidence": 1.0,
+      "punctuated_word": "meant"
+    },
+    {
+      "word": "his",
+      "start": 61.64,
+      "end": 61.879997,
+      "confidence": 0.99902344,
+      "punctuated_word": "his"
+    },
+    {
+      "word": "best",
+      "start": 61.879997,
+      "end": 62.12,
+      "confidence": 1.0,
+      "punctuated_word": "best"
+    },
+    {
+      "word": "friend",
+      "start": 62.12,
+      "end": 62.68,
+      "confidence": 1.0,
+      "punctuated_word": "friend"
+    },
+    {
+      "word": "might",
+      "start": 62.68,
+      "end": 63.0,
+      "confidence": 1.0,
+      "punctuated_word": "might"
+    },
+    {
+      "word": "finally",
+      "start": 63.0,
+      "end": 63.399998,
+      "confidence": 1.0,
+      "punctuated_word": "finally"
+    },
+    {
+      "word": "step",
+      "start": 63.399998,
+      "end": 63.719997,
+      "confidence": 1.0,
+      "punctuated_word": "step"
+    },
+    {
+      "word": "outside",
+      "start": 63.719997,
+      "end": 64.36,
+      "confidence": 0.9890137,
+      "punctuated_word": "outside."
+    },
+    {
+      "word": "eventually",
+      "start": 64.36,
+      "end": 65.08,
+      "confidence": 0.9875488,
+      "punctuated_word": "Eventually,"
+    },
+    {
+      "word": "a",
+      "start": 65.08,
+      "end": 65.24,
+      "confidence": 0.99902344,
+      "punctuated_word": "a"
+    },
+    {
+      "word": "newspaper",
+      "start": 65.24,
+      "end": 65.72,
+      "confidence": 1.0,
+      "punctuated_word": "newspaper"
+    },
+    {
+      "word": "shared",
+      "start": 65.72,
+      "end": 66.04,
+      "confidence": 1.0,
+      "punctuated_word": "shared"
+    },
+    {
+      "word": "his",
+      "start": 66.04,
+      "end": 66.28,
+      "confidence": 0.8339844,
+      "punctuated_word": "his"
+    },
+    {
+      "word": "story",
+      "start": 66.28,
+      "end": 66.76,
+      "confidence": 0.8251953,
+      "punctuated_word": "story,"
+    },
+    {
+      "word": "and",
+      "start": 67.08,
+      "end": 67.159996,
+      "confidence": 1.0,
+      "punctuated_word": "and"
+    },
+    {
+      "word": "strangers",
+      "start": 67.159996,
+      "end": 67.72,
+      "confidence": 1.0,
+      "punctuated_word": "strangers"
+    },
+    {
+      "word": "traveled",
+      "start": 67.72,
+      "end": 68.119995,
+      "confidence": 0.9902344,
+      "punctuated_word": "traveled"
+    },
+    {
+      "word": "across",
+      "start": 68.119995,
+      "end": 68.52,
+      "confidence": 1.0,
+      "punctuated_word": "across"
+    },
+    {
+      "word": "japan",
+      "start": 68.52,
+      "end": 68.92,
+      "confidence": 0.99902344,
+      "punctuated_word": "Japan"
+    },
+    {
+      "word": "just",
+      "start": 68.92,
+      "end": 69.24,
+      "confidence": 0.99902344,
+      "punctuated_word": "just"
+    },
+    {
+      "word": "to",
+      "start": 69.24,
+      "end": 69.32,
+      "confidence": 0.99902344,
+      "punctuated_word": "to"
+    },
+    {
+      "word": "bring",
+      "start": 69.32,
+      "end": 69.479996,
+      "confidence": 1.0,
+      "punctuated_word": "bring"
+    },
+    {
+      "word": "him",
+      "start": 69.479996,
+      "end": 69.64,
+      "confidence": 1.0,
+      "punctuated_word": "him"
+    },
+    {
+      "word": "treats",
+      "start": 69.64,
+      "end": 70.28,
+      "confidence": 0.99902344,
+      "punctuated_word": "treats."
+    },
+    {
+      "word": "the",
+      "start": 70.44,
+      "end": 70.6,
+      "confidence": 1.0,
+      "punctuated_word": "The"
+    },
+    {
+      "word": "very",
+      "start": 70.6,
+      "end": 70.84,
+      "confidence": 1.0,
+      "punctuated_word": "very"
+    },
+    {
+      "word": "communitors",
+      "start": 70.84,
+      "end": 71.4,
+      "confidence": 0.46777344,
+      "punctuated_word": "communitors"
+    },
+    {
+      "word": "who",
+      "start": 71.4,
+      "end": 71.56,
+      "confidence": 0.99609375,
+      "punctuated_word": "who"
+    },
+    {
+      "word": "once",
+      "start": 71.56,
+      "end": 71.799995,
+      "confidence": 1.0,
+      "punctuated_word": "once"
+    },
+    {
+      "word": "shooed",
+      "start": 71.799995,
+      "end": 72.119995,
+      "confidence": 0.9746094,
+      "punctuated_word": "shooed"
+    },
+    {
+      "word": "him",
+      "start": 72.119995,
+      "end": 72.28,
+      "confidence": 0.9970703,
+      "punctuated_word": "him"
+    },
+    {
+      "word": "away",
+      "start": 72.28,
+      "end": 72.759995,
+      "confidence": 1.0,
+      "punctuated_word": "away"
+    },
+    {
+      "word": "funded",
+      "start": 72.89094,
+      "end": 73.37093,
+      "confidence": 0.9375,
+      "punctuated_word": "funded"
+    },
+    {
+      "word": "a",
+      "start": 73.37093,
+      "end": 73.61094,
+      "confidence": 0.9970703,
+      "punctuated_word": "a"
+    },
+    {
+      "word": "bronze",
+      "start": 73.61094,
+      "end": 73.93094,
+      "confidence": 0.9995117,
+      "punctuated_word": "bronze"
+    },
+    {
+      "word": "statue",
+      "start": 73.93094,
+      "end": 74.57094,
+      "confidence": 1.0,
+      "punctuated_word": "statue"
+    },
+    {
+      "word": "right",
+      "start": 74.57094,
+      "end": 74.97093,
+      "confidence": 0.87158203,
+      "punctuated_word": "right"
+    },
+    {
+      "word": "in",
+      "start": 74.97093,
+      "end": 75.21094,
+      "confidence": 0.99902344,
+      "punctuated_word": "in"
+    },
+    {
+      "word": "his",
+      "start": 75.21094,
+      "end": 75.37093,
+      "confidence": 0.9921875,
+      "punctuated_word": "his"
+    },
+    {
+      "word": "spot",
+      "start": 75.37093,
+      "end": 75.93094,
+      "confidence": 0.99316406,
+      "punctuated_word": "spot."
+    },
+    {
+      "word": "hachiko",
+      "start": 75.93094,
+      "end": 76.410934,
+      "confidence": 0.99194336,
+      "punctuated_word": "Hachiko"
+    },
+    {
+      "word": "attended",
+      "start": 76.410934,
+      "end": 76.810936,
+      "confidence": 0.99902344,
+      "punctuated_word": "attended"
+    },
+    {
+      "word": "his",
+      "start": 76.810936,
+      "end": 76.97093,
+      "confidence": 1.0,
+      "punctuated_word": "his"
+    },
+    {
+      "word": "own",
+      "start": 76.97093,
+      "end": 77.21094,
+      "confidence": 1.0,
+      "punctuated_word": "own"
+    },
+    {
+      "word": "unveiling",
+      "start": 77.21094,
+      "end": 78.01093,
+      "confidence": 0.94905597,
+      "punctuated_word": "unveiling,"
+    },
+    {
+      "word": "then",
+      "start": 78.01093,
+      "end": 78.49094,
+      "confidence": 0.99902344,
+      "punctuated_word": "then"
+    },
+    {
+      "word": "sat",
+      "start": 78.730934,
+      "end": 79.050934,
+      "confidence": 0.99609375,
+      "punctuated_word": "sat"
+    },
+    {
+      "word": "beside",
+      "start": 79.050934,
+      "end": 79.37093,
+      "confidence": 1.0,
+      "punctuated_word": "beside"
+    },
+    {
+      "word": "that",
+      "start": 79.37093,
+      "end": 79.61094,
+      "confidence": 0.99902344,
+      "punctuated_word": "that"
+    },
+    {
+      "word": "statue",
+      "start": 79.61094,
+      "end": 80.01093,
+      "confidence": 1.0,
+      "punctuated_word": "statue"
+    },
+    {
+      "word": "for",
+      "start": 80.01093,
+      "end": 80.25094,
+      "confidence": 1.0,
+      "punctuated_word": "for"
+    },
+    {
+      "word": "another",
+      "start": 80.25094,
+      "end": 80.57094,
+      "confidence": 1.0,
+      "punctuated_word": "another"
+    },
+    {
+      "word": "year",
+      "start": 80.57094,
+      "end": 81.130936,
+      "confidence": 0.92163086,
+      "punctuated_word": "year,"
+    },
+    {
+      "word": "still",
+      "start": 81.21094,
+      "end": 81.450935,
+      "confidence": 1.0,
+      "punctuated_word": "still"
+    },
+    {
+      "word": "watching",
+      "start": 81.450935,
+      "end": 81.770935,
+      "confidence": 1.0,
+      "punctuated_word": "watching"
+    },
+    {
+      "word": "the",
+      "start": 81.770935,
+      "end": 82.01093,
+      "confidence": 0.9970703,
+      "punctuated_word": "the"
+    },
+    {
+      "word": "gate",
+      "start": 82.01093,
+      "end": 82.25094,
+      "confidence": 0.9921875,
+      "punctuated_word": "gate."
+    }
+  ],
+  "metadata": {
+    "model": "deepgram-nova-3",
+    "language": "en",
+    "confidence": 0
+  }
+}

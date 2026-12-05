@@ -1,0 +1,931 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import {
+  BloomEffect,
+  EffectComposer,
+  EffectPass,
+  RenderPass,
+  ToneMappingEffect,
+  ToneMappingMode,
+} from "postprocessing";
+import {
+  buildBronzeStatue,
+  buildNewspaperCard,
+  buildPocketWatch,
+  buildShibuyaStation,
+  buildSuburbanYard,
+  buildTrainAndPlatform,
+  buildTree,
+  buildUniversityWork,
+  buildWristWatch,
+  updateVelvetCloth,
+} from "./models";
+import { blendLights } from "./lights";
+import { CHAR, TONE, twoTone, untone } from "./shade";
+import { GradeEffect, GRADES } from "./grade";
+import { InkPass, NOINK } from "./ink";
+import { LensBlur } from "./lensblur";
+import { Actor, buildStageAt, FxCard, Pool, SU } from "./cast";
+import {
+  cloudHD,
+  discTex,
+  grassHD,
+  haloTex,
+  kawaraRoofHD,
+  plazaBrickHD,
+  rep,
+  stoneHD,
+} from "./paint";
+import {
+  camAtTime,
+  clamp01,
+  clockHandsAt,
+  flashAlphaAt,
+  HACHI_SPOT,
+  mix1,
+  newspaperAt,
+  shotAtTime,
+  smooth,
+  trainStateAt,
+  unveilingAt,
+  weatherAt,
+  WORK_ORIGIN,
+  YARD_ORIGIN,
+  yardGateAngleAt,
+  activeLocaleAt,
+} from "../story/timeline";
+import { CUES } from "../story/timestamps";
+
+const DEG = Math.PI / 180;
+
+const SKY_VERT = /* glsl */ `
+varying vec3 vDir;
+void main() {
+  vDir = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+const SKY_FRAG = /* glsl */ `
+uniform vec3 uC[5];
+uniform float uE[5];
+varying vec3 vDir;
+void main() {
+  float el = degrees(asin(clamp(normalize(vDir).y, -1.0, 1.0)));
+  vec3 col = uC[0];
+  for (int i = 0; i < 4; i++) {
+    col = mix(col, uC[i + 1], smoothstep(uE[i], uE[i + 1], el));
+  }
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+export function detectSoftwareGl(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+  const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+  const str = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : "";
+  return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(str);
+}
+
+export interface WorldFrameInfo {
+  shotId: number;
+  flashAlpha: number;
+  isSoftwareGl: boolean;
+}
+
+export class HachikoWorld {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly controls: OrbitControls;
+  readonly isSoftwareGl: boolean;
+
+  private container: HTMLElement;
+  private composer: EffectComposer | null = null;
+  private inkPass: InkPass | null = null;
+  private lensBlur: LensBlur | null = null;
+  private grade: GradeEffect | null = null;
+  private bloom: BloomEffect | null = null;
+  private pmrem: THREE.PMREMGenerator;
+  private envRT: THREE.WebGLRenderTarget;
+
+  private sun: THREE.DirectionalLight;
+  private hemi: THREE.HemisphereLight;
+  private skyMat: THREE.ShaderMaterial;
+  private sunDisc: THREE.Sprite;
+  private sunHalo: THREE.Sprite;
+  private cloudMats: THREE.SpriteMaterial[] = [];
+  private cloudGroup: THREE.Group;
+
+  private stationRig: ReturnType<typeof buildShibuyaStation>;
+  private trainRig: ReturnType<typeof buildTrainAndPlatform>;
+  private yardRig: ReturnType<typeof buildSuburbanYard>;
+  private statueRig: ReturnType<typeof buildBronzeStatue>;
+  private pocketWatch: THREE.Group;
+  private wristWatch: THREE.Group;
+  private newspaperCard: THREE.Mesh;
+
+  private lampGlowMats: THREE.MeshBasicMaterial[] = [];
+  private lampLight: THREE.PointLight;
+  private snowPoints: THREE.Points;
+  private snowPos: Float32Array;
+  private snowVel: Float32Array;
+  private snowMat: THREE.PointsMaterial;
+
+  private sakuraPoints: THREE.Points;
+  private sakuraPos: Float32Array;
+  private sakuraVel: Float32Array;
+  private sakuraMat: THREE.PointsMaterial;
+  private flashMesh: THREE.Mesh;
+  private flashMat: THREE.MeshBasicMaterial;
+
+  private pool = new Pool();
+  private actors: Actor[] = [];
+  private fxCards: FxCard[] = [];
+  private fog = new THREE.Fog("#bad2ee", 28, 260);
+  private resizeObserver: ResizeObserver;
+
+  // Scratch objects (zero allocations during render loop)
+  private _pos = new THREE.Vector3();
+  private _look = new THREE.Vector3();
+  private _fwd = new THREE.Vector3();
+  private _right = new THREE.Vector3();
+  private _up = new THREE.Vector3();
+  private _sunVec = new THREE.Vector3();
+  private _camRight = new THREE.Vector3();
+  private _propRight = new THREE.Vector3();
+  private _propUp = new THREE.Vector3();
+  private _propFwd = new THREE.Vector3();
+  private _tmpCol = new THREE.Color();
+  private _baseMat = new THREE.Matrix4();
+  private _lastOrbitLocale: "plaza" | "work" | "yard" = "plaza";
+  private _disposed = false;
+
+  get canvas(): HTMLCanvasElement {
+    return this.renderer.domElement;
+  }
+
+  constructor(container: HTMLElement) {
+    this.container = container;
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: "high-performance",
+    });
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer = renderer;
+
+    const gl = renderer.getContext();
+    this.isSoftwareGl = detectSoftwareGl(gl);
+    renderer.toneMapping = this.isSoftwareGl ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    renderer.toneMappingExposure = 1.0;
+
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = this.fog;
+    this.scene = scene;
+
+    // Studio IBL environment for bronze statue & brass watch reflections
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    this.envRT = this.pmrem.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
+    scene.environment = this.envRT.texture;
+    scene.environmentIntensity = 0.45;
+
+    const w = container.clientWidth || window.innerWidth;
+    const h = container.clientHeight || window.innerHeight;
+    const camera = new THREE.PerspectiveCamera(38, w / Math.max(1, h), 0.2, 1200);
+    camera.layers.enable(NOINK);
+    this.camera = camera;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI * 0.485;
+    controls.minDistance = 1.4;
+    controls.maxDistance = 28;
+    controls.target.set(HACHI_SPOT[0], 0.95, HACHI_SPOT[2]);
+    controls.enabled = false;
+    this.controls = controls;
+
+    // Lighting
+    this.hemi = new THREE.HemisphereLight("#dcecff", "#b49a78", 0.55);
+    scene.add(this.hemi);
+
+    const sun = new THREE.DirectionalLight("#fff4e2", 2.8);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 160;
+    const sd = 26;
+    sun.shadow.camera.left = -sd;
+    sun.shadow.camera.right = sd;
+    sun.shadow.camera.top = sd;
+    sun.shadow.camera.bottom = -sd;
+    scene.add(sun);
+    scene.add(sun.target);
+    this.sun = sun;
+
+    // Sky Dome
+    this.skyMat = new THREE.ShaderMaterial({
+      vertexShader: SKY_VERT,
+      fragmentShader: SKY_FRAG,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uC: { value: Array.from({ length: 5 }, () => new THREE.Color("#bad2ee")) },
+        uE: { value: [0, 3, 9, 18, 42] },
+      },
+    });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(520, 32, 20), this.skyMat);
+    skyDome.layers.set(NOINK);
+    scene.add(skyDome);
+
+    this.sunDisc = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: discTex(), transparent: true, depthWrite: false, fog: false, toneMapped: false }),
+    );
+    this.sunDisc.scale.set(28, 28, 1);
+    this.sunDisc.layers.set(NOINK);
+    scene.add(this.sunDisc);
+
+    this.sunHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: haloTex(),
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false,
+        fog: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      }),
+    );
+    this.sunHalo.scale.set(95, 95, 1);
+    this.sunHalo.layers.set(NOINK);
+    scene.add(this.sunHalo);
+
+    // Cumulus Cloud Ring
+    this.cloudGroup = new THREE.Group();
+    const cloudCoords: [number, number, number, number, number][] = [
+      [-55, 36, -120, 42, 19],
+      [40, 44, -145, 52, 24],
+      [115, 34, -95, 38, 18],
+      [-115, 30, -85, 34, 16],
+      [88, 38, -110, 46, 21],
+    ];
+    cloudCoords.forEach(([x, y, z, sx, sy], idx) => {
+      const mat = new THREE.SpriteMaterial({
+        map: cloudHD(idx + 1, { lit: "#fbf8f1", mid: "#e1e5f3", shade: "#c3cbe9" }),
+        transparent: true,
+        depthWrite: false,
+        fog: true,
+      });
+      this.cloudMats.push(mat);
+      const sp = new THREE.Sprite(mat);
+      sp.position.set(x, y, z);
+      sp.scale.set(sx, sy, 1);
+      sp.layers.set(NOINK);
+      this.cloudGroup.add(sp);
+    });
+    scene.add(this.cloudGroup);
+
+    // ---- Ground Planes & Shibuya Environment ----
+    const brickMat = twoTone(
+      new THREE.MeshLambertMaterial({ map: rep(plazaBrickHD(), 16, 12) }),
+      0.85,
+      0.92,
+    );
+    const plaza = new THREE.Mesh(new THREE.BoxGeometry(72, 0.4, 48), brickMat);
+    plaza.position.set(0, -0.2, -2);
+    plaza.receiveShadow = true;
+    scene.add(plaza);
+
+    // Sidewalk stone curb bordering the plaza
+    const curbMat = twoTone(new THREE.MeshLambertMaterial({ map: rep(stoneHD("curb"), 14, 1) }), 0.9, 0.85);
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(72, 0.14, 0.7), curbMat);
+    curb.position.set(0, 0.04, 8.5);
+    curb.receiveShadow = true;
+    curb.castShadow = true;
+    scene.add(curb);
+
+    // Suburban grass ground spanning WORK_ORIGIN (-96), Shibuya (0), and YARD_ORIGIN (+96)
+    const grassMat = twoTone(new THREE.MeshLambertMaterial({ map: rep(grassHD(), 24, 24) }), 0.9, 0.92);
+    const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(380, 260), grassMat);
+    outerGround.rotation.x = -Math.PI / 2;
+    outerGround.position.set(0, -0.02, 0);
+    outerGround.receiveShadow = true;
+    scene.add(outerGround);
+
+    // Build 1920s Shibuya Station, Express Train & Platform, Suburban Yard, University Campus, and Bronze Statue
+    this.stationRig = buildShibuyaStation();
+    scene.add(this.stationRig.group);
+
+    this.trainRig = buildTrainAndPlatform();
+    scene.add(this.trainRig.platform);
+    scene.add(this.trainRig.train);
+
+    this.yardRig = buildSuburbanYard();
+    scene.add(this.yardRig.group);
+
+    scene.add(buildUniversityWork());
+
+    this.statueRig = buildBronzeStatue();
+    this.statueRig.group.visible = false;
+    scene.add(this.statueRig.group);
+
+    // Flanking Taisho-era Tokyo wooden shopfronts & brick buildings around Shibuya square
+    this.buildFlankingTown(scene);
+
+    // Vintage plaza street lamps (illuminating warmly in twilight blue Shot 8!)
+    this.lampLight = new THREE.PointLight("#ffcf7d", 0, 14);
+    this.lampLight.position.set(1.2, 2.9, -4.1);
+    scene.add(this.lampLight);
+
+    const ironMat = twoTone(new THREE.MeshPhongMaterial({ color: "#2d3038", specular: "#666666", shininess: 35 }), 0.25);
+    const lampSpots: [number, number][] = [
+      [-4.6, -5.8],
+      [4.9, -5.8],
+      [-7.2, 1.5],
+      [6.4, 1.5],
+    ];
+    for (const [lx, lz] of lampSpots) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 3.2, 8), ironMat);
+      pole.position.set(lx, 1.6, lz);
+      pole.castShadow = true;
+      scene.add(pole);
+      const gm = new THREE.MeshBasicMaterial({ color: "#ffe7a3" });
+      this.lampGlowMats.push(gm);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), gm);
+      bulb.position.set(lx, 3.3, lz);
+      bulb.layers.set(NOINK);
+      scene.add(bulb);
+    }
+
+    // Sakura & Oak Trees framing plaza, yard, and university campus
+    const treePlacements: [boolean, number, number, number, number][] = [
+      [true, -9.8, -6.5, 1.05, 1],
+      [true, 9.6, -6.2, 1.0, 2],
+      [false, -14.2, 4.5, 1.25, 3],
+      [false, 13.5, 4.8, 1.15, 4],
+      [true, YARD_ORIGIN[0] - 5.5, YARD_ORIGIN[2] + 3.2, 0.95, 5],
+      [false, YARD_ORIGIN[0] + 6.0, YARD_ORIGIN[2] + 2.4, 1.05, 6],
+      [true, WORK_ORIGIN[0] - 6.5, WORK_ORIGIN[2] - 1.5, 1.0, 7],
+      [false, WORK_ORIGIN[0] + 6.8, WORK_ORIGIN[2] + 1.2, 1.1, 8],
+    ];
+    for (const [sak, tx, tz, sc, sd2] of treePlacements) {
+      const t = buildTree(sak, sc, sd2);
+      t.position.set(tx, 0, tz);
+      scene.add(t);
+    }
+
+    // Foreground Hero Props
+    this.pocketWatch = buildPocketWatch();
+    this.pocketWatch.visible = false;
+    scene.add(this.pocketWatch);
+
+    this.wristWatch = buildWristWatch();
+    this.wristWatch.visible = false;
+    scene.add(this.wristWatch);
+
+    this.newspaperCard = buildNewspaperCard();
+    this.newspaperCard.visible = false;
+    scene.add(this.newspaperCard);
+
+    // Winter drifting snow points (Shot 7)
+    const snowCount = 320;
+    this.snowPos = new Float32Array(snowCount * 3);
+    this.snowVel = new Float32Array(snowCount);
+    for (let i = 0; i < snowCount; i++) {
+      this.snowPos[i * 3] = (Math.random() - 0.5) * 18;
+      this.snowPos[i * 3 + 1] = Math.random() * 8;
+      this.snowPos[i * 3 + 2] = -10 + Math.random() * 14;
+      this.snowVel[i] = 0.7 + Math.random() * 0.9;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute("position", new THREE.BufferAttribute(this.snowPos, 3));
+    this.snowMat = new THREE.PointsMaterial({
+      color: "#ffffff",
+      size: 0.14,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    this.snowPoints = new THREE.Points(snowGeo, this.snowMat);
+    this.snowPoints.layers.set(NOINK);
+    this.snowPoints.visible = false;
+    scene.add(this.snowPoints);
+
+    // Drifting spring sakura petals (Shot 2 & 3)
+    const petalCount = 70;
+    this.sakuraPos = new Float32Array(petalCount * 3);
+    this.sakuraVel = new Float32Array(petalCount);
+    for (let i = 0; i < petalCount; i++) {
+      this.sakuraPos[i * 3] = (Math.random() - 0.5) * 20;
+      this.sakuraPos[i * 3 + 1] = 0.4 + Math.random() * 6;
+      this.sakuraPos[i * 3 + 2] = -10 + Math.random() * 12;
+      this.sakuraVel[i] = 0.4 + Math.random() * 0.6;
+    }
+    const sakuraGeo = new THREE.BufferGeometry();
+    sakuraGeo.setAttribute("position", new THREE.BufferAttribute(this.sakuraPos, 3));
+    this.sakuraMat = new THREE.PointsMaterial({
+      color: "#ffc6d7",
+      size: 0.11,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    this.sakuraPoints = new THREE.Points(sakuraGeo, this.sakuraMat);
+    this.sakuraPoints.layers.set(NOINK);
+    this.sakuraPoints.visible = false;
+    scene.add(this.sakuraPoints);
+
+    // White transition flash quad inside WebGL so recorded exports capture flashes cleanly
+    this.flashMat = new THREE.MeshBasicMaterial({
+      color: "#fffaf0",
+      transparent: true,
+      opacity: 0,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    });
+    this.flashMesh = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), this.flashMat);
+    this.flashMesh.renderOrder = 999;
+    this.flashMesh.layers.set(NOINK);
+    this.flashMesh.visible = false;
+    scene.add(this.flashMesh);
+
+    // Post-processing Composer (active on hardware GPUs, bypassed on software fallback)
+    if (!this.isSoftwareGl) {
+      const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
+      composer.addPass(new RenderPass(scene, camera));
+      const inkPass = new InkPass(scene, camera);
+      composer.addPass(inkPass);
+      const lensBlur = new LensBlur({ maxCoC: 18, nearScale: 1.1 });
+      composer.addPass(new EffectPass(camera, lensBlur.pre));
+      composer.addPass(new EffectPass(camera, lensBlur.main));
+      const bloom = new BloomEffect({ intensity: 0.25, luminanceThreshold: 1.05, mipmapBlur: true });
+      const toneMapping = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL });
+      const grade = new GradeEffect(GRADES.day, 0.85);
+      composer.addPass(new EffectPass(camera, bloom, toneMapping, grade));
+
+      this.composer = composer;
+      this.inkPass = inkPass;
+      this.lensBlur = lensBlur;
+      this.bloom = bloom;
+      this.grade = grade;
+      composer.setSize(w, h);
+    }
+
+    // ResizeObserver for crisp viewport-matched framing
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(container);
+    this.resize();
+  }
+
+  private buildFlankingTown(scene: THREE.Scene) {
+    const wallA = twoTone(new THREE.MeshLambertMaterial({ color: "#d9c8ae" }), 0.8);
+    const wallB = twoTone(new THREE.MeshLambertMaterial({ color: "#b67e58" }), 0.75);
+    const roofM = twoTone(new THREE.MeshLambertMaterial({ map: rep(kawaraRoofHD("#3e4554"), 2, 2) }), 0.7, 0.92);
+    const woodM = twoTone(new THREE.MeshLambertMaterial({ color: "#5e3b25" }), 0.7);
+
+    const blocks: [number, number, number, number, number, boolean][] = [
+      [-16.5, -10.5, 6.2, 4.6, 5.2, true],
+      [-23.5, -9.2, 6.8, 5.4, 5.4, false],
+      [16.5, -10.5, 6.2, 4.6, 5.2, false],
+      [23.5, -9.2, 6.8, 5.4, 5.4, true],
+      [-18.0, 12.5, 7.2, 4.4, 5.0, false],
+      [18.0, 12.5, 7.2, 4.4, 5.0, true],
+    ];
+    for (const [bx, bz, bw, bh, bd, alt] of blocks) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), alt ? wallA : wallB);
+      m.position.set(bx, bh / 2, bz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      scene.add(m);
+      const rf = new THREE.Mesh(new THREE.ConeGeometry(bw * 0.72, 1.9, 4), roofM);
+      rf.rotation.y = Math.PI / 4;
+      rf.position.set(bx, bh + 0.95, bz);
+      rf.castShadow = true;
+      rf.receiveShadow = true;
+      scene.add(rf);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.25, 0.25, bd + 0.25), woodM);
+      beam.position.set(bx, bh * 0.45, bz);
+      scene.add(beam);
+    }
+  }
+
+  resize() {
+    if (this._disposed) return;
+    const w = Math.max(1, this.container.clientWidth || window.innerWidth);
+    const h = Math.max(1, this.container.clientHeight || window.innerHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+    this.composer?.setSize(w, h);
+  }
+
+  renderAt(t: number, dt: number, inspectOrbit: boolean): WorldFrameInfo {
+    if (this._disposed) {
+      return { shotId: 1, flashAlpha: 0, isSoftwareGl: this.isSoftwareGl };
+    }
+
+    const shot = shotAtTime(t);
+    const mood = shot.mood(t);
+    const L = blendLights(mood.from, mood.to, mood.mix);
+
+    // Weather & Snow intensity
+    const wx = weatherAt(t);
+    TONE.uSnow.value = wx.snow * 0.92;
+
+    // Snow Particles
+    this.snowPoints.visible = wx.snow > 0.02;
+    this.snowMat.opacity = wx.snow * 0.92;
+    if (this.snowPoints.visible) {
+      const count = this.snowVel.length;
+      const step = Math.min(0.08, Math.max(0.008, dt));
+      for (let i = 0; i < count; i++) {
+        let y = this.snowPos[i * 3 + 1] - this.snowVel[i] * step * 2.2;
+        let x = this.snowPos[i * 3] + Math.sin(t * 2.4 + i) * step * 0.55;
+        if (y < 0.05) {
+          y = 7.5;
+          x = (Math.sin(i * 73.1 + t) * 0.5) * 18;
+        }
+        this.snowPos[i * 3] = x;
+        this.snowPos[i * 3 + 1] = y;
+      }
+      (this.snowPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    }
+
+    // Spring Sakura Petals in Shots 2 & 3
+    const sakuraAlpha = shot.id === 2 ? smooth((t - CUES.FLASH_TO_1924) / 1.2) : shot.id === 3 ? Math.max(0, 1 - (t - CUES.SPRING_DAY) / 3) : 0;
+    this.sakuraPoints.visible = sakuraAlpha > 0.02;
+    this.sakuraMat.opacity = sakuraAlpha * 0.85;
+    if (this.sakuraPoints.visible) {
+      const count = this.sakuraVel.length;
+      const step = Math.min(0.08, Math.max(0.008, dt));
+      for (let i = 0; i < count; i++) {
+        let y = this.sakuraPos[i * 3 + 1] - this.sakuraVel[i] * step * 0.9;
+        let x = this.sakuraPos[i * 3] + step * 0.85 + Math.cos(t * 1.8 + i) * step * 0.35;
+        if (y < 0.05 || x > 11) {
+          y = 6.2;
+          x = -10 + ((i * 37) % 20);
+        }
+        this.sakuraPos[i * 3] = x;
+        this.sakuraPos[i * 3 + 1] = y;
+      }
+      (this.sakuraPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    }
+
+    // Camera Pose (Cinematic Timeline vs OrbitControls Inspect Mode)
+    const camState = camAtTime(t);
+    const locale = activeLocaleAt(t);
+    this.controls.enabled = inspectOrbit;
+
+    if (!inspectOrbit) {
+      this._pos.set(...camState.pos);
+      this._look.set(...camState.look);
+      this._fwd.subVectors(this._look, this._pos).normalize();
+      this._right.crossVectors(this._fwd, THREE.Object3D.DEFAULT_UP).normalize();
+      this._up.crossVectors(this._right, this._fwd).normalize();
+
+      this.camera.fov = camState.fov;
+      this.camera.updateProjectionMatrix();
+      this.camera.position.copy(this._pos);
+      this.camera.up.copy(this._up);
+      if (Math.abs(camState.roll) > 1e-5) {
+        this.camera.up.applyAxisAngle(this._fwd, camState.roll);
+      }
+      this.camera.lookAt(this._look);
+      this.camera.updateMatrixWorld();
+      this._lastOrbitLocale = locale;
+    } else {
+      if (this._lastOrbitLocale !== locale) {
+        this._lastOrbitLocale = locale;
+        if (locale === "yard") {
+          this.controls.target.set(YARD_ORIGIN[0], 0.85, YARD_ORIGIN[2] - 2);
+          this.camera.position.set(YARD_ORIGIN[0] + 4.2, 2.2, YARD_ORIGIN[2] - 8.8);
+        } else if (locale === "work") {
+          this.controls.target.set(WORK_ORIGIN[0], 0.85, WORK_ORIGIN[2]);
+          this.camera.position.set(WORK_ORIGIN[0] + 3.2, 2.1, WORK_ORIGIN[2] - 6.2);
+        } else {
+          this.controls.target.set(HACHI_SPOT[0], 0.95, HACHI_SPOT[2]);
+          this.camera.position.set(HACHI_SPOT[0] + 3.4, 2.1, HACHI_SPOT[2] + 5.2);
+        }
+      }
+      this.controls.update();
+      this.camera.updateMatrixWorld();
+    }
+
+    // Apply Lighting & Sky Uniforms
+    const azR = L.az * DEG;
+    const elR = L.el * DEG;
+    this._sunVec.set(Math.cos(elR) * Math.sin(azR), Math.sin(elR), Math.cos(elR) * Math.cos(azR)).normalize();
+    const anchorX = locale === "yard" ? YARD_ORIGIN[0] : locale === "work" ? WORK_ORIGIN[0] : 0;
+    const anchorZ = locale === "yard" ? YARD_ORIGIN[2] : locale === "work" ? WORK_ORIGIN[2] : -5;
+    this.sun.position.set(anchorX + this._sunVec.x * 55, this._sunVec.y * 55, anchorZ + this._sunVec.z * 55);
+    this.sun.target.position.set(anchorX, 0, anchorZ);
+    this.sun.target.updateMatrixWorld();
+    this.sun.color.set(L.sunCol);
+    this.sun.intensity = L.sunI;
+    this.sun.shadow.bias = L.bias;
+    this.sun.shadow.normalBias = L.normalBias;
+
+    this.hemi.color.set(L.sky);
+    this.hemi.groundColor.set(L.ground);
+    this.hemi.intensity = L.hemiI;
+
+    TONE.uLitCol.value.set(...L.lit);
+    TONE.uShadeCol.value.set(...L.shade);
+    TONE.uShadeLift.value.set(...L.lift);
+    TONE.uLambert.value = L.lambert;
+    TONE.uSideK.value = L.sideK;
+    TONE.uTerm.value = L.term;
+    TONE.uBounce.value.set(...L.bounce);
+    TONE.uSat.value = L.sat;
+
+    CHAR.uCharTint.value.set(...L.charTint);
+    CHAR.uCharShade.value = L.charShade;
+    CHAR.uGrad.value = L.charGrad;
+    CHAR.uBodyGrad.value = L.bodyGrad;
+    CHAR.uSideTint.value.set(...L.sideTint);
+
+    const skyStops = this.skyMat.uniforms.uC.value as THREE.Color[];
+    for (let i = 0; i < 5; i++) skyStops[i].set(L.skyStops.c[i]);
+    this.skyMat.uniforms.uE.value = L.skyStops.e;
+
+    this.sunDisc.position.copy(this.camera.position).addScaledVector(this._sunVec, 450);
+    (this.sunDisc.material as THREE.SpriteMaterial).color.set(L.sunDisc);
+    this.sunDisc.visible = L.sunDisc !== "#000000";
+    this.sunHalo.position.copy(this.sunDisc.position);
+    (this.sunHalo.material as THREE.SpriteMaterial).color.set(L.sunCol);
+    this.sunHalo.visible = this.sunDisc.visible;
+
+    this.fog.color.copy(untone(L.fog, this._tmpCol));
+    this.fog.near = L.fogNear;
+    this.fog.far = L.fogFar;
+
+    // Cloud tint modulation
+    for (const cm of this.cloudMats) {
+      cm.color.set(L.cloud.lit);
+    }
+
+    // Grade & LensBlur DOF
+    this.grade?.set(GRADES[mood.from], GRADES[mood.to], mood.mix);
+    if (this.lensBlur && !inspectOrbit) {
+      const distToLook = this._pos.distanceTo(this._look);
+      this.lensBlur.focus = camState.focusDist ?? distToLook;
+      this.lensBlur.cInf = camState.cInf;
+    } else if (this.lensBlur && inspectOrbit) {
+      this.lensBlur.cInf = 0;
+    }
+
+    // Station Clock Hands + Twilight Lantern Warmth
+    const hands = clockHandsAt(t);
+    this.stationRig.hourPivot.rotation.z = hands.hourRad;
+    this.stationRig.minPivot.rotation.z = hands.minRad;
+
+    const twiWarm = shot.id === 8 ? smooth((t - CUES.TWILIGHT_START) / 0.8) : 0;
+    this.lampLight.intensity = twiWarm * 3.8;
+    for (const lm of this.stationRig.lanternMats) {
+      lm.color.set(twiWarm > 0.2 ? "#ffcf66" : "#fff1c7");
+    }
+    for (const lm of this.lampGlowMats) {
+      lm.color.set(twiWarm > 0.2 ? "#ffd670" : "#ffefbf");
+    }
+    this.stationRig.gateGlow.color.set(twiWarm > 0.2 ? "#ffcf7a" : "#ffe8b0");
+
+    // Express Train & Sliding Doors
+    const tr = trainStateAt(t);
+    this.trainRig.train.visible = tr.visible;
+    this.trainRig.train.position.x = tr.x;
+    const dShift = tr.doorOpen * 0.92;
+    this.trainRig.doorLeft.position.x = -0.5 - dShift;
+    this.trainRig.doorRight.position.x = 0.5 + dShift;
+    this.trainRig.headlight.intensity = twiWarm > 0.1 ? 3.2 : 0.4;
+
+    // Suburban Yard Wooden Gate
+    this.yardRig.gatePivot.rotation.y = yardGateAngleAt(t);
+
+    // Bronze Statue + Red Velvet Cloth Drop
+    const unv = unveilingAt(t);
+    this.statueRig.group.visible = unv.showStatue;
+    if (unv.showStatue) {
+      updateVelvetCloth(this.statueRig, unv.clothDrop);
+    }
+
+    // Foreground Hero Props (Pocket Watch in Shot 6, Wristwatch in Shot 8, Newspaper in Shot 9)
+    this.updateForegroundProps(t, inspectOrbit);
+
+    // 2D Character Cast & Expressive Effects
+    this._camRight.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+    const stage = buildStageAt(t, this.camera.position, this._camRight, this._sunVec);
+
+    let ai = 0;
+    for (const p of stage.places) {
+      let a = this.actors[ai];
+      if (!a) {
+        a = new Actor(this.scene);
+        this.actors.push(a);
+      }
+      a.r = this.pool.req(p.key, p.size[0], p.size[1], p.size[2], p.draw);
+      const sc = p.scale ?? 1;
+      a.mesh.position.set(p.x, p.y, p.z);
+      a.mesh.scale.set(p.mirror ? -sc : sc, sc, 1);
+      a.mesh.rotation.set(0, Math.atan2(this.camera.position.x - p.x, this.camera.position.z - p.z), 0);
+      a.mesh.castShadow = L.actorShadow;
+      a.mesh.visible = true;
+      ai++;
+    }
+    for (let i = ai; i < this.actors.length; i++) this.actors[i].mesh.visible = false;
+
+    let fi = 0;
+    for (const f of stage.fx) {
+      let c = this.fxCards[fi];
+      if (!c) {
+        c = new FxCard(this.scene);
+        this.fxCards.push(c);
+      }
+      c.r = this.pool.req(f.key, f.cw, f.ch, f.cw / (f.cw === 600 ? 600 : f.cw), f.draw);
+      c.use(!!f.soft, f.opacity ?? 1);
+      c.mesh.position.set(f.x, f.y, f.z);
+      c.mesh.scale.set(f.w, f.h, 1);
+      if (f.flat) {
+        c.mesh.rotation.set(-Math.PI / 2, 0, f.rot ?? 0);
+      } else {
+        c.mesh.rotation.set(0, Math.atan2(this.camera.position.x - f.x, this.camera.position.z - f.z), 0);
+      }
+      c.mesh.visible = true;
+      fi++;
+    }
+    for (let i = fi; i < this.fxCards.length; i++) this.fxCards[i].mesh.visible = false;
+
+    this.pool.flush();
+    for (let i = 0; i < ai; i++) this.actors[i].bind();
+    for (let i = 0; i < fi; i++) this.fxCards[i].bind();
+
+    const flashAlpha = flashAlphaAt(t);
+    this.flashMesh.visible = flashAlpha > 0.005;
+    if (this.flashMesh.visible) {
+      this.flashMat.opacity = flashAlpha;
+      this.camera.updateMatrixWorld();
+      this._propFwd.setFromMatrixColumn(this.camera.matrixWorld, 2).negate();
+      this.flashMesh.position.copy(this.camera.position).addScaledVector(this._propFwd, 0.35);
+      this.flashMesh.quaternion.copy(this.camera.quaternion);
+    }
+
+    // Render Scene
+    if (this.composer) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+
+    return {
+      shotId: shot.id,
+      flashAlpha,
+      isSoftwareGl: this.isSoftwareGl,
+    };
+  }
+
+  private updateForegroundProps(t: number, inspectOrbit: boolean) {
+    // Basis in world space attached slightly in front of camera
+    this.camera.updateMatrixWorld();
+    this._baseMat.copy(this.camera.matrixWorld);
+    const camRight = this._propRight.setFromMatrixColumn(this._baseMat, 0);
+    const camUp = this._propUp.setFromMatrixColumn(this._baseMat, 1);
+    const camFwd = this._propFwd.setFromMatrixColumn(this._baseMat, 2).negate();
+
+    // 1. Pocket Watch (Shot 6: 39.02..44.83s)
+    const showPocket = !inspectOrbit && t >= CUES.COMMUTER_WATCH && t < CUES.SUMMER_HEAT - 0.1;
+    this.pocketWatch.visible = showPocket;
+    if (showPocket) {
+      const enter = smooth((t - CUES.COMMUTER_WATCH) / 0.55);
+      const exit = smooth((t - (CUES.SUMMER_HEAT - 0.55)) / 0.45);
+      const vis = enter * (1 - exit);
+      this.pocketWatch.position
+        .copy(this.camera.position)
+        .addScaledVector(camFwd, 2.35)
+        .addScaledVector(camRight, -0.68)
+        .addScaledVector(camUp, mix1(-0.85, -0.22, vis));
+      this.pocketWatch.quaternion.copy(this.camera.quaternion);
+      this.pocketWatch.rotateY(0.28 + Math.sin(t * 2.2) * 0.08);
+      this.pocketWatch.rotateZ(Math.sin(t * 1.9) * 0.06);
+      this.pocketWatch.scale.setScalar(1.35 * vis);
+    }
+
+    // 2. Wristwatch (Shot 8: 50.755..53.65s — "dogs don't track time on a wristwatch")
+    const showWrist = !inspectOrbit && t >= CUES.TWILIGHT_START && t < CUES.SCENT_TRAILS + 0.15;
+    this.wristWatch.visible = showWrist;
+    if (showWrist) {
+      const enter = smooth((t - CUES.TWILIGHT_START) / 0.45);
+      const exit = smooth((t - (CUES.SCENT_TRAILS - 0.35)) / 0.45);
+      const vis = enter * (1 - exit);
+      this.wristWatch.position
+        .copy(this.camera.position)
+        .addScaledVector(camFwd, 1.55)
+        .addScaledVector(camRight, -0.45)
+        .addScaledVector(camUp, mix1(-0.55, -0.14, vis));
+      this.wristWatch.quaternion.copy(this.camera.quaternion);
+      this.wristWatch.rotateY(0.32);
+      this.wristWatch.rotateZ(-0.24 + Math.sin(t * 3.1) * 0.06);
+      this.wristWatch.scale.setScalar(1.4 * vis);
+    }
+
+    // 3. Spinning Newspaper (Shot 9: 64.36..67.3s)
+    const np = newspaperAt(t);
+    this.newspaperCard.visible = !inspectOrbit && np.visible;
+    if (this.newspaperCard.visible) {
+      this.newspaperCard.position
+        .copy(this.camera.position)
+        .addScaledVector(camFwd, 2.25)
+        .addScaledVector(camRight, -0.42)
+        .addScaledVector(camUp, 0.08);
+      this.newspaperCard.quaternion.copy(this.camera.quaternion);
+      this.newspaperCard.rotateZ(np.spin);
+      this.newspaperCard.scale.setScalar(Math.max(0.001, 1.15 * np.scale));
+      (this.newspaperCard.material as THREE.MeshBasicMaterial).opacity = np.alpha;
+    }
+  }
+
+  /** Software-GL vs Hardware pacing helper per Three.js skill guidance */
+  afterDraw(tick: () => void) {
+    if (this._disposed) return;
+    if (!this.isSoftwareGl) {
+      requestAnimationFrame(tick);
+      return;
+    }
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!sync) {
+      setTimeout(tick, 50);
+      return;
+    }
+    gl.flush();
+    const check = () => {
+      if (this._disposed) {
+        gl.deleteSync(sync);
+        return;
+      }
+      const status = gl.clientWaitSync(sync, 0, 0);
+      if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
+        gl.deleteSync(sync);
+        requestAnimationFrame(tick);
+      } else {
+        setTimeout(check, 16);
+      }
+    };
+    setTimeout(check, 8);
+  }
+
+  dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    this.resizeObserver.disconnect();
+    this.controls.dispose();
+    this.pool.dispose();
+    this.actors.forEach((a) => a.dispose());
+    this.fxCards.forEach((f) => f.dispose());
+    this.composer?.dispose();
+    this.inkPass?.dispose();
+    this.lensBlur?.dispose();
+    this.grade?.dispose();
+    this.bloom?.dispose();
+    this.envRT.dispose();
+    this.pmrem.dispose();
+
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
+    this.scene.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (m.geometry && !disposedGeos.has(m.geometry)) {
+        m.geometry.dispose();
+        disposedGeos.add(m.geometry);
+      }
+      if (m.material) {
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        for (const mt of mats) {
+          if (!disposedMats.has(mt)) {
+            mt.dispose();
+            disposedMats.add(mt);
+          }
+        }
+      }
+    });
+
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
+}
+
+export { SU };

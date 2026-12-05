@@ -1,0 +1,6 @@
+{
+  "name": "Hachiko — Every Afternoon at Three",
+  "description": "A 3D animated short synced to narration and word-level timestamps telling Hachiko's story outside 1920s Shibuya Station.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
