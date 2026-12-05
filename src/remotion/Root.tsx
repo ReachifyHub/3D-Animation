@@ -13,8 +13,8 @@ export const RemotionRoot: React.FC = () => {
       component={HachikoComposition}
       durationInFrames={HACHIKO_FRAMES}
       fps={HACHIKO_FPS}
-      width={1920}
-      height={1080}
+      width={1080}
+      height={1920}
     />
   );
 };

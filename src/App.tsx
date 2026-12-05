@@ -6,10 +6,12 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
+  Monitor,
   Music,
   Orbit,
   Pause,
   Play,
+  RectangleVertical,
   RotateCcw,
   Volume2,
   VolumeX,
@@ -106,6 +108,7 @@ export default function App() {
   const [inspectOrbit, setInspectOrbit] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [showCaptions, setShowCaptions] = useState(false);
+  const [shortsMode, setShortsMode] = useState(true);
   const [isPreparingExport, setIsPreparingExport] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
@@ -461,8 +464,8 @@ export default function App() {
   const exportPct = Math.min(100, Math.round((currentTime / AUDIO_DURATION) * 100));
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#16111a]">
-      {/* Dedicated WebGL Mount */}
+    <div className="relative w-screen h-screen overflow-hidden bg-[#0e0a12] flex items-center justify-center">
+      {/* Dedicated WebGL Mount (9:16 Portrait Shorts by default, toggleable to full wide) */}
       <div
         ref={mountRef}
         onClick={() => {
@@ -470,9 +473,11 @@ export default function App() {
             togglePlay();
           }
         }}
-        className={`fixed inset-0 w-screen h-screen overflow-hidden ${
-          !inspectOrbit && !isExporting && hasStarted ? "cursor-pointer" : ""
-        }`}
+        className={`relative overflow-hidden ${
+          shortsMode
+            ? "aspect-[9/16] h-[min(100vh,177.78vw)] w-auto max-w-full border-x border-[#d6b174]/20 shadow-2xl"
+            : "fixed inset-0 w-screen h-screen"
+        } ${!inspectOrbit && !isExporting && hasStarted ? "cursor-pointer" : ""}`}
       />
 
       {/* Master Narration Audio Track */}
@@ -749,6 +754,24 @@ export default function App() {
                 >
                   {inspectOrbit ? <Orbit className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5" />}
                   {inspectOrbit ? "Orbit" : "Cinematic"}
+                </button>
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() => setShortsMode((v) => !v)}
+                  title="Toggle 9:16 Shorts Portrait vs Fullscreen Wide"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border cursor-pointer disabled:opacity-45 ${
+                    shortsMode
+                      ? "border-[#e8b25d] bg-[#e8b25d]/20 text-[#f5d08a]"
+                      : "border-[#f6efe2]/15 text-[#f6efe2]/85 hover:bg-[#f6efe2]/10"
+                  }`}
+                >
+                  {shortsMode ? (
+                    <RectangleVertical className="w-3.5 h-3.5" />
+                  ) : (
+                    <Monitor className="w-3.5 h-3.5" />
+                  )}
+                  {shortsMode ? "9:16" : "Wide"}
                 </button>
                 <button
                   type="button"

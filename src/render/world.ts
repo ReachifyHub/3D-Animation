@@ -726,7 +726,12 @@ export class HachikoWorld {
       this._right.crossVectors(this._fwd, THREE.Object3D.DEFAULT_UP).normalize();
       this._up.crossVectors(this._right, this._fwd).normalize();
 
-      this.camera.fov = camState.fov;
+      let effectiveFov = camState.fov;
+      if (this.camera.aspect < 1) {
+        const expand = Math.min(1.62, Math.pow(1 / Math.max(0.45, this.camera.aspect), 0.78));
+        effectiveFov = (2 * Math.atan(Math.tan((camState.fov * DEG) / 2) * expand)) / DEG;
+      }
+      this.camera.fov = effectiveFov;
       this.camera.updateProjectionMatrix();
       this.camera.position.copy(this._pos);
       this.camera.up.copy(this._up);
@@ -978,6 +983,8 @@ export class HachikoWorld {
     const camRight = this._propRight.setFromMatrixColumn(this._baseMat, 0);
     const camUp = this._propUp.setFromMatrixColumn(this._baseMat, 1);
     const camFwd = this._propFwd.setFromMatrixColumn(this._baseMat, 2).negate();
+    const isPortrait = this.camera.aspect < 1;
+    const horizScale = isPortrait ? Math.max(0.44, Math.min(1, this.camera.aspect / 1.1)) : 1;
 
     // 1. Pocket Watch (Shot 6: 39.02..44.83s)
     const showPocket = !inspectOrbit && t >= CUES.COMMUTER_WATCH && t < CUES.SUMMER_HEAT - 0.1;
@@ -992,12 +999,12 @@ export class HachikoWorld {
       this.pocketWatch.position
         .copy(this.camera.position)
         .addScaledVector(camFwd, 2.35)
-        .addScaledVector(camRight, -0.68)
-        .addScaledVector(camUp, mix1(-0.85, -0.22, vis));
+        .addScaledVector(camRight, -0.68 * horizScale)
+        .addScaledVector(camUp, mix1(-0.85, isPortrait ? -0.34 : -0.22, vis));
       this.pocketWatch.quaternion.copy(this.camera.quaternion);
       this.pocketWatch.rotateY(0.28 + Math.sin(t * 2.2) * 0.08);
       this.pocketWatch.rotateZ(Math.sin(t * 1.9) * 0.06);
-      this.pocketWatch.scale.setScalar(1.35 * vis);
+      this.pocketWatch.scale.setScalar((isPortrait ? 1.18 : 1.35) * vis);
     } else if (this.pocketWatch) {
       disposeSceneObject(this.pocketWatch, this.scene);
       this.pocketWatch = null;
@@ -1016,12 +1023,12 @@ export class HachikoWorld {
       this.wristWatch.position
         .copy(this.camera.position)
         .addScaledVector(camFwd, 1.55)
-        .addScaledVector(camRight, -0.45)
-        .addScaledVector(camUp, mix1(-0.55, -0.14, vis));
+        .addScaledVector(camRight, -0.45 * horizScale)
+        .addScaledVector(camUp, mix1(-0.55, isPortrait ? -0.24 : -0.14, vis));
       this.wristWatch.quaternion.copy(this.camera.quaternion);
       this.wristWatch.rotateY(0.32);
       this.wristWatch.rotateZ(-0.24 + Math.sin(t * 3.1) * 0.06);
-      this.wristWatch.scale.setScalar(1.4 * vis);
+      this.wristWatch.scale.setScalar((isPortrait ? 1.2 : 1.4) * vis);
     } else if (this.wristWatch) {
       disposeSceneObject(this.wristWatch, this.scene);
       this.wristWatch = null;
@@ -1037,11 +1044,11 @@ export class HachikoWorld {
       this.newspaperCard.position
         .copy(this.camera.position)
         .addScaledVector(camFwd, 2.25)
-        .addScaledVector(camRight, -0.42)
-        .addScaledVector(camUp, 0.08);
+        .addScaledVector(camRight, isPortrait ? -0.14 : -0.42)
+        .addScaledVector(camUp, isPortrait ? 0.28 : 0.08);
       this.newspaperCard.quaternion.copy(this.camera.quaternion);
       this.newspaperCard.rotateZ(np.spin);
-      this.newspaperCard.scale.setScalar(Math.max(0.001, 1.15 * np.scale));
+      this.newspaperCard.scale.setScalar(Math.max(0.001, (isPortrait ? 0.92 : 1.15) * np.scale));
       (this.newspaperCard.material as THREE.MeshBasicMaterial).opacity = np.alpha;
     } else if (this.newspaperCard) {
       disposeSceneObject(this.newspaperCard, this.scene);
