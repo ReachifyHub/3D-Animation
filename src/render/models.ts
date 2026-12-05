@@ -199,15 +199,18 @@ export function buildShibuyaStation(): StationRig {
 }
 
 /** 1920s Commuter Express Train + Platform + Animated Sliding Doors */
-export interface TrainRig {
-  platform: THREE.Group;
+export interface ExpressTrainRig {
   train: THREE.Group;
   doorLeft: THREE.Mesh;
   doorRight: THREE.Mesh;
   headlight: THREE.PointLight;
 }
 
-export function buildTrainAndPlatform(): TrainRig {
+export interface TrainRig extends ExpressTrainRig {
+  platform: THREE.Group;
+}
+
+export function buildPlatform(): THREE.Group {
   const platform = new THREE.Group();
   const stoneMat = twoTone(new THREE.MeshLambertMaterial({ map: rep(stoneHD("platStone"), 6, 1) }), 0.9);
   const cedarMat = twoTone(new THREE.MeshLambertMaterial({ color: "#68422b" }), 0.7);
@@ -242,7 +245,10 @@ export function buildTrainAndPlatform(): TrainRig {
     platform.add(sleeper);
   }
   shadowAll(platform, true, true);
+  return platform;
+}
 
+export function buildExpressTrain(): ExpressTrainRig {
   // Express Train (centered so center sliding door aligns with x = 0 when train.x = 0)
   const train = new THREE.Group();
   const bodyMat = twoTone(new THREE.MeshLambertMaterial({ map: rep(trainCarTex(), 2, 1) }), 0.75);
@@ -327,7 +333,13 @@ export function buildTrainAndPlatform(): TrainRig {
   train.add(headlight);
 
   shadowAll(train, true, true);
-  return { platform, train, doorLeft, doorRight, headlight };
+  return { train, doorLeft, doorRight, headlight };
+}
+
+export function buildTrainAndPlatform(): TrainRig {
+  const platform = buildPlatform();
+  const trainRig = buildExpressTrain();
+  return { platform, ...trainRig };
 }
 
 /** 1920s Suburban Japanese House & Wooden Yard Gate where Hachiko escapes */

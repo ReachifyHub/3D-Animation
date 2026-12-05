@@ -27,6 +27,7 @@ export const ctex = (
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = maxAniso;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.userData = { paintKey: key };
     cache.set(key, t);
   }
   return t;
@@ -35,9 +36,102 @@ export const ctex = (
 export const rep = (t: THREE.Texture, x: number, y: number) => {
   const c = t.clone();
   c.repeat.set(x, y);
+  c.userData = { isRepClone: true, sourceKey: t.userData?.paintKey };
   c.needsUpdate = true;
   return c;
 };
+
+function releaseCanvasTexture(t: THREE.Texture) {
+  const img = t.image as HTMLCanvasElement | undefined;
+  t.dispose();
+  if (img && typeof HTMLCanvasElement !== "undefined" && img instanceof HTMLCanvasElement) {
+    img.width = 0;
+    img.height = 0;
+  }
+}
+
+function collectUsedTextureKeys(scene: THREE.Scene): { texs: Set<THREE.Texture>; keys: Set<string> } {
+  const texs = new Set<THREE.Texture>();
+  const keys = new Set<string>();
+  scene.traverse((obj) => {
+    const m = obj as THREE.Mesh | THREE.Sprite;
+    const matOrArr = m.material;
+    if (!matOrArr) return;
+    const mats = Array.isArray(matOrArr) ? matOrArr : [matOrArr];
+    for (const mt of mats) {
+      const rec = mt as unknown as Record<string, unknown>;
+      for (const k of ["map", "alphaMap", "bumpMap", "normalMap", "roughnessMap", "emissiveMap"]) {
+        const tx = rec[k] as THREE.Texture | undefined;
+        if (tx && tx.isTexture) {
+          texs.add(tx);
+          if (tx.userData?.paintKey) keys.add(String(tx.userData.paintKey));
+          if (tx.userData?.sourceKey) keys.add(String(tx.userData.sourceKey));
+        }
+      }
+    }
+  });
+  return { texs, keys };
+}
+
+/** Remove an Object3D subtree and dispose all geometries, materials, and unreferenced textures/canvases */
+export function disposeSceneObject(root: THREE.Object3D | null | undefined, activeScene?: THREE.Scene) {
+  if (!root) return;
+  root.parent?.remove(root);
+
+  const geos = new Set<THREE.BufferGeometry>();
+  const mats = new Set<THREE.Material>();
+  const texs = new Set<THREE.Texture>();
+
+  root.traverse((obj) => {
+    const m = obj as THREE.Mesh | THREE.Points | THREE.Sprite;
+    if (m.geometry) geos.add(m.geometry);
+    if (m.material) {
+      const arr = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mt of arr) {
+        mats.add(mt);
+        const rec = mt as unknown as Record<string, unknown>;
+        for (const k of ["map", "alphaMap", "bumpMap", "normalMap", "roughnessMap", "emissiveMap"]) {
+          const tx = rec[k] as THREE.Texture | undefined;
+          if (tx && tx.isTexture) texs.add(tx);
+        }
+      }
+    }
+  });
+
+  for (const g of geos) g.dispose();
+  for (const mt of mats) mt.dispose();
+
+  const stillUsed = activeScene ? collectUsedTextureKeys(activeScene) : null;
+  for (const tx of texs) {
+    if (tx.userData?.isRepClone) {
+      tx.dispose();
+      const srcKey = tx.userData.sourceKey as string | undefined;
+      if (srcKey && (!stillUsed || !stillUsed.keys.has(srcKey))) {
+        const base = cache.get(srcKey);
+        if (base) {
+          cache.delete(srcKey);
+          releaseCanvasTexture(base);
+        }
+      }
+    } else if (tx.userData?.paintKey) {
+      const pKey = String(tx.userData.paintKey);
+      if (!stillUsed || !stillUsed.keys.has(pKey)) {
+        cache.delete(pKey);
+        releaseCanvasTexture(tx);
+      }
+    } else if (!stillUsed || !stillUsed.texs.has(tx)) {
+      tx.dispose();
+    }
+  }
+}
+
+/** Dispose every cached texture & zero its backing canvas */
+export function disposePaintCache() {
+  for (const t of cache.values()) {
+    releaseCanvasTexture(t);
+  }
+  cache.clear();
+}
 
 const pick = <T,>(r: () => number, a: T[]) => a[Math.floor(r() * a.length) % a.length];
 const _jc = new THREE.Color();

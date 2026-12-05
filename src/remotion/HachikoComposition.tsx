@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import {
   AbsoluteFill,
   Audio,
@@ -16,48 +16,51 @@ export const HachikoComposition: React.FC = () => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<HachikoWorld | null>(null);
 
-  // Initialize Three.js HachikoWorld once at fixed composition resolution
-  useEffect(() => {
+  // Initialize Three.js world synchronously with preserveDrawingBuffer: true
+  useLayoutEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    const handle = delayRender("Initializing Hachiko 3D scene");
-    const world = new HachikoWorld(container, { width, height });
-    worldRef.current = world;
-    world.renderAt(0, 1 / fps, false);
-
-    const raf = requestAnimationFrame(() => {
-      continueRender(handle);
+    const world = new HachikoWorld(container, {
+      width,
+      height,
+      preserveDrawingBuffer: true,
     });
+    worldRef.current = world;
 
     return () => {
-      cancelAnimationFrame(raf);
       world.dispose();
       worldRef.current = null;
     };
-  }, [fps, height, width]);
+  }, [height, width]);
 
-  // Deterministically pose & flush WebGL frame whenever Remotion advances frame
+  // Wrap every frame in delayRender/continueRender, synchronously render composer, and finish GPU queue
   useLayoutEffect(() => {
     const world = worldRef.current;
     if (!world) return;
 
+    let active = true;
+    let continued = false;
     const handle = delayRender(`Rendering frame ${frame}`);
+    const finishHandle = () => {
+      if (!continued) {
+        continued = true;
+        continueRender(handle);
+      }
+    };
+
     const t = frame / fps;
     world.renderAt(t, 1 / fps, false);
-
-    if (world.isSoftwareGl) {
-      const gl = world.renderer.getContext();
-      gl.finish();
-    }
+    world.finishGpu();
 
     const raf = requestAnimationFrame(() => {
-      continueRender(handle);
+      if (active) finishHandle();
     });
 
     return () => {
+      active = false;
       cancelAnimationFrame(raf);
-      continueRender(handle);
+      finishHandle();
     };
   }, [frame, fps]);
 

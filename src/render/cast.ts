@@ -50,10 +50,37 @@ const makeEntry = (w: number, h: number): Entry => {
   return { cv, tex, w, h };
 };
 
+const destroyEntry = (e: Entry) => {
+  e.tex.dispose();
+  e.cv.width = 0;
+  e.cv.height = 0;
+};
+
+export const SU = 0.00192;
+
 export class Pool {
   private live = new Map<string, Entry>();
   private free: Entry[] = [];
   private reqs: Req[] = [];
+  private readonly maxTotal: number;
+  private readonly maxFree: number;
+
+  readonly blank: THREE.CanvasTexture;
+  readonly bodyGeo: THREE.PlaneGeometry;
+  readonly cardGeo: THREE.PlaneGeometry;
+
+  constructor(maxTotal = 24, maxFree = 6) {
+    this.maxTotal = maxTotal;
+    this.maxFree = maxFree;
+
+    const c = document.createElement("canvas");
+    c.width = c.height = 2;
+    this.blank = new THREE.CanvasTexture(c);
+
+    this.bodyGeo = new THREE.PlaneGeometry(600 * SU, 1000 * SU);
+    this.bodyGeo.translate(0, (975 - 500) * SU, 0);
+    this.cardGeo = new THREE.PlaneGeometry(1, 1);
+  }
 
   req(key: string, w: number, h: number, k: number, draw: (p: Pen) => void): Req {
     const r: Req = { key: `${w}x${h}|${key}`, w, h, k, draw };
@@ -71,7 +98,11 @@ export class Pool {
     for (const [key, e] of this.live) {
       if (!want.has(key)) {
         this.live.delete(key);
-        this.free.push(e);
+        if (this.free.length < this.maxFree && this.live.size + this.free.length < this.maxTotal) {
+          this.free.push(e);
+        } else {
+          destroyEntry(e);
+        }
       }
     }
     for (const [key, rs] of want) {
@@ -79,7 +110,14 @@ export class Pool {
       if (!e) {
         const r = rs[0];
         const i = this.free.findIndex((x) => x.w === r.w && x.h === r.h);
-        e = i >= 0 ? this.free.splice(i, 1)[0] : makeEntry(r.w, r.h);
+        if (i >= 0) {
+          e = this.free.splice(i, 1)[0];
+        } else {
+          while (this.free.length > 0 && this.live.size + this.free.length >= this.maxTotal) {
+            destroyEntry(this.free.shift()!);
+          }
+          e = makeEntry(r.w, r.h);
+        }
         const g = e.cv.getContext("2d")!;
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.clearRect(0, 0, e.w, e.h);
@@ -90,42 +128,49 @@ export class Pool {
       }
       for (const r of rs) r.tex = e.tex;
     }
+    while (this.free.length > this.maxFree || this.live.size + this.free.length > this.maxTotal) {
+      const evicted = this.free.shift();
+      if (!evicted) break;
+      destroyEntry(evicted);
+    }
     this.reqs = [];
   }
 
   dispose() {
-    for (const e of this.live.values()) e.tex.dispose();
-    for (const e of this.free) e.tex.dispose();
+    for (const e of this.live.values()) destroyEntry(e);
+    for (const e of this.free) destroyEntry(e);
     this.live.clear();
     this.free = [];
     this.reqs = [];
+    const blankImg = this.blank.image as HTMLCanvasElement | undefined;
+    this.blank.dispose();
+    if (blankImg) {
+      blankImg.width = 0;
+      blankImg.height = 0;
+    }
+    this.bodyGeo.dispose();
+    this.cardGeo.dispose();
   }
 }
-
-const blank = (() => {
-  const c = document.createElement("canvas");
-  c.width = c.height = 2;
-  return new THREE.CanvasTexture(c);
-})();
-
-export const SU = 0.00192;
-const BODY_GEO = (() => {
-  const g = new THREE.PlaneGeometry(600 * SU, 1000 * SU);
-  g.translate(0, (975 - 500) * SU, 0);
-  return g;
-})();
-const CARD_GEO = new THREE.PlaneGeometry(1, 1);
 
 export class Actor {
   mesh: THREE.Mesh;
   mat: THREE.MeshLambertMaterial;
   dmat: THREE.MeshDepthMaterial;
   r: Req | null = null;
-  constructor(parent: THREE.Object3D) {
-    this.mat = cardShade(new THREE.MeshLambertMaterial({ map: blank, alphaTest: 0.5, side: THREE.DoubleSide }));
+  private blank: THREE.Texture;
+
+  constructor(parent: THREE.Object3D, pool: Pool) {
+    this.blank = pool.blank;
+    this.mat = cardShade(new THREE.MeshLambertMaterial({ map: this.blank, alphaTest: 0.5, side: THREE.DoubleSide }));
     this.mat.alphaToCoverage = false;
-    this.dmat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: blank, alphaTest: 0.5, side: THREE.DoubleSide });
-    this.mesh = new THREE.Mesh(BODY_GEO, this.mat);
+    this.dmat = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: this.blank,
+      alphaTest: 0.5,
+      side: THREE.DoubleSide,
+    });
+    this.mesh = new THREE.Mesh(pool.bodyGeo, this.mat);
     this.mesh.customDepthMaterial = this.dmat;
     this.mesh.onBeforeRender = (r) => {
       const rt = r.getRenderTarget();
@@ -146,7 +191,14 @@ export class Actor {
       this.dmat.map = t;
     }
   }
+  clearMap() {
+    this.r = null;
+    this.mat.map = this.blank;
+    this.dmat.map = this.blank;
+  }
   dispose() {
+    this.clearMap();
+    this.mesh.parent?.remove(this.mesh);
     this.mat.dispose();
     this.dmat.dispose();
   }
@@ -158,11 +210,14 @@ export class FxCard {
   soft: THREE.MeshBasicMaterial;
   blob: THREE.MeshBasicMaterial;
   r: Req | null = null;
-  constructor(parent: THREE.Object3D) {
-    this.mat = new THREE.MeshBasicMaterial({ map: blank, alphaTest: 0.5, side: THREE.DoubleSide });
-    this.soft = new THREE.MeshBasicMaterial({ map: blank, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-    this.blob = blobMaterial(blank);
-    this.mesh = new THREE.Mesh(CARD_GEO, this.mat);
+  private blank: THREE.Texture;
+
+  constructor(parent: THREE.Object3D, pool: Pool) {
+    this.blank = pool.blank;
+    this.mat = new THREE.MeshBasicMaterial({ map: this.blank, alphaTest: 0.5, side: THREE.DoubleSide });
+    this.soft = new THREE.MeshBasicMaterial({ map: this.blank, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.blob = blobMaterial(this.blank);
+    this.mesh = new THREE.Mesh(pool.cardGeo, this.mat);
     this.mesh.visible = false;
     this.mesh.layers.set(NOINK);
     parent.add(this.mesh);
@@ -189,7 +244,15 @@ export class FxCard {
       this.mesh.renderOrder = 0;
     }
   }
+  clearMap() {
+    this.r = null;
+    this.mat.map = this.blank;
+    this.soft.map = this.blank;
+    this.blob.map = this.blank;
+  }
   dispose() {
+    this.clearMap();
+    this.mesh.parent?.remove(this.mesh);
     this.mat.dispose();
     this.soft.dispose();
     this.blob.dispose();

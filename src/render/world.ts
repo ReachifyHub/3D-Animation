@@ -11,15 +11,20 @@ import {
 } from "postprocessing";
 import {
   buildBronzeStatue,
+  buildExpressTrain,
   buildNewspaperCard,
+  buildPlatform,
   buildPocketWatch,
   buildShibuyaStation,
   buildSuburbanYard,
-  buildTrainAndPlatform,
   buildTree,
   buildUniversityWork,
   buildWristWatch,
+  ExpressTrainRig,
+  StationRig,
+  StatueRig,
   updateVelvetCloth,
+  YardRig,
 } from "./models";
 import { blendLights } from "./lights";
 import { CHAR, TONE, twoTone, untone } from "./shade";
@@ -30,6 +35,8 @@ import { Actor, buildStageAt, FxCard, Pool, SU } from "./cast";
 import {
   cloudHD,
   discTex,
+  disposePaintCache,
+  disposeSceneObject,
   grassHD,
   haloTex,
   kawaraRoofHD,
@@ -110,36 +117,46 @@ export class HachikoWorld {
   private sun: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
   private skyMat: THREE.ShaderMaterial;
+  private skyDome: THREE.Mesh;
+  private outerGround: THREE.Mesh;
   private sunDisc: THREE.Sprite;
   private sunHalo: THREE.Sprite;
   private cloudMats: THREE.SpriteMaterial[] = [];
   private cloudGroup: THREE.Group;
 
-  private stationRig: ReturnType<typeof buildShibuyaStation>;
-  private trainRig: ReturnType<typeof buildTrainAndPlatform>;
-  private yardRig: ReturnType<typeof buildSuburbanYard>;
-  private statueRig: ReturnType<typeof buildBronzeStatue>;
-  private pocketWatch: THREE.Group;
-  private wristWatch: THREE.Group;
-  private newspaperCard: THREE.Mesh;
-
+  // Dynamically mounted/unmounted scene layers (only active scene lives in memory)
+  private plazaGroup: THREE.Group | null = null;
+  private stationRig: StationRig | null = null;
+  private platformGroup: THREE.Group | null = null;
+  private trainRig: ExpressTrainRig | null = null;
   private lampGlowMats: THREE.MeshBasicMaterial[] = [];
-  private lampLight: THREE.PointLight;
-  private snowPoints: THREE.Points;
-  private snowBase: Float32Array;
-  private snowPos: Float32Array;
-  private snowVel: Float32Array;
-  private snowMat: THREE.PointsMaterial;
+  private lampLight: THREE.PointLight | null = null;
 
-  private sakuraPoints: THREE.Points;
-  private sakuraBase: Float32Array;
-  private sakuraPos: Float32Array;
-  private sakuraVel: Float32Array;
-  private sakuraMat: THREE.PointsMaterial;
+  private workGroup: THREE.Group | null = null;
+  private yardGroup: THREE.Group | null = null;
+  private yardRig: YardRig | null = null;
+  private statueRig: StatueRig | null = null;
+
+  private pocketWatch: THREE.Group | null = null;
+  private wristWatch: THREE.Group | null = null;
+  private newspaperCard: THREE.Mesh | null = null;
+
+  private snowPoints: THREE.Points | null = null;
+  private snowBase: Float32Array | null = null;
+  private snowPos: Float32Array | null = null;
+  private snowVel: Float32Array | null = null;
+  private snowMat: THREE.PointsMaterial | null = null;
+
+  private sakuraPoints: THREE.Points | null = null;
+  private sakuraBase: Float32Array | null = null;
+  private sakuraPos: Float32Array | null = null;
+  private sakuraVel: Float32Array | null = null;
+  private sakuraMat: THREE.PointsMaterial | null = null;
+
   private flashMesh: THREE.Mesh;
   private flashMat: THREE.MeshBasicMaterial;
 
-  private pool = new Pool();
+  private pool = new Pool(24, 6);
   private actors: Actor[] = [];
   private fxCards: FxCard[] = [];
   private fog = new THREE.Fog("#bad2ee", 28, 260);
@@ -166,7 +183,10 @@ export class HachikoWorld {
     return this.renderer.domElement;
   }
 
-  constructor(container: HTMLElement, opts?: { width?: number; height?: number }) {
+  constructor(
+    container: HTMLElement,
+    opts?: { width?: number; height?: number; preserveDrawingBuffer?: boolean },
+  ) {
     this.container = container;
     if (opts?.width && opts?.height) {
       this.fixedSize = { width: opts.width, height: opts.height };
@@ -175,7 +195,7 @@ export class HachikoWorld {
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: "high-performance",
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: opts?.preserveDrawingBuffer ?? true,
     });
     const dpr = this.fixedSize ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(dpr);
@@ -255,9 +275,9 @@ export class HachikoWorld {
         uE: { value: [0, 3, 9, 18, 42] },
       },
     });
-    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(520, 32, 20), this.skyMat);
-    skyDome.layers.set(NOINK);
-    scene.add(skyDome);
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(520, 32, 20), this.skyMat);
+    this.skyDome.layers.set(NOINK);
+    scene.add(this.skyDome);
 
     this.sunDisc = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: discTex(), transparent: true, depthWrite: false, fog: false, toneMapped: false }),
@@ -306,171 +326,13 @@ export class HachikoWorld {
     });
     scene.add(this.cloudGroup);
 
-    // ---- Ground Planes & Shibuya Environment ----
-    const brickMat = twoTone(
-      new THREE.MeshLambertMaterial({ map: rep(plazaBrickHD(), 16, 12) }),
-      0.85,
-      0.92,
-    );
-    const plaza = new THREE.Mesh(new THREE.BoxGeometry(72, 0.4, 48), brickMat);
-    plaza.position.set(0, -0.2, -2);
-    plaza.receiveShadow = true;
-    scene.add(plaza);
-
-    // Sidewalk stone curb bordering the plaza
-    const curbMat = twoTone(new THREE.MeshLambertMaterial({ map: rep(stoneHD("curb"), 14, 1) }), 0.9, 0.85);
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(72, 0.14, 0.7), curbMat);
-    curb.position.set(0, 0.04, 8.5);
-    curb.receiveShadow = true;
-    curb.castShadow = true;
-    scene.add(curb);
-
-    // Suburban grass ground spanning WORK_ORIGIN (-96), Shibuya (0), and YARD_ORIGIN (+96)
+    // Base grass ground spanning active locale anchors
     const grassMat = twoTone(new THREE.MeshLambertMaterial({ map: rep(grassHD(), 24, 24) }), 0.9, 0.92);
-    const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(380, 260), grassMat);
-    outerGround.rotation.x = -Math.PI / 2;
-    outerGround.position.set(0, -0.02, 0);
-    outerGround.receiveShadow = true;
-    scene.add(outerGround);
-
-    // Build 1920s Shibuya Station, Express Train & Platform, Suburban Yard, University Campus, and Bronze Statue
-    this.stationRig = buildShibuyaStation();
-    scene.add(this.stationRig.group);
-
-    this.trainRig = buildTrainAndPlatform();
-    scene.add(this.trainRig.platform);
-    scene.add(this.trainRig.train);
-
-    this.yardRig = buildSuburbanYard();
-    scene.add(this.yardRig.group);
-
-    scene.add(buildUniversityWork());
-
-    this.statueRig = buildBronzeStatue();
-    this.statueRig.group.visible = false;
-    scene.add(this.statueRig.group);
-
-    // Flanking Taisho-era Tokyo wooden shopfronts & brick buildings around Shibuya square
-    this.buildFlankingTown(scene);
-
-    // Vintage plaza street lamps (illuminating warmly in twilight blue Shot 8!)
-    this.lampLight = new THREE.PointLight("#ffcf7d", 0, 14);
-    this.lampLight.position.set(1.2, 2.9, -4.1);
-    scene.add(this.lampLight);
-
-    const ironMat = twoTone(new THREE.MeshPhongMaterial({ color: "#2d3038", specular: "#666666", shininess: 35 }), 0.25);
-    const lampSpots: [number, number][] = [
-      [-4.6, -5.8],
-      [4.9, -5.8],
-      [-7.2, 1.5],
-      [6.4, 1.5],
-    ];
-    for (const [lx, lz] of lampSpots) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 3.2, 8), ironMat);
-      pole.position.set(lx, 1.6, lz);
-      pole.castShadow = true;
-      scene.add(pole);
-      const gm = new THREE.MeshBasicMaterial({ color: "#ffe7a3" });
-      this.lampGlowMats.push(gm);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), gm);
-      bulb.position.set(lx, 3.3, lz);
-      bulb.layers.set(NOINK);
-      scene.add(bulb);
-    }
-
-    // Sakura & Oak Trees framing plaza, yard, and university campus
-    const treePlacements: [boolean, number, number, number, number][] = [
-      [true, -9.8, -6.5, 1.05, 1],
-      [true, 9.6, -6.2, 1.0, 2],
-      [false, -14.2, 4.5, 1.25, 3],
-      [false, 13.5, 4.8, 1.15, 4],
-      [true, YARD_ORIGIN[0] - 5.5, YARD_ORIGIN[2] + 3.2, 0.95, 5],
-      [false, YARD_ORIGIN[0] + 6.0, YARD_ORIGIN[2] + 2.4, 1.05, 6],
-      [true, WORK_ORIGIN[0] - 6.5, WORK_ORIGIN[2] - 1.5, 1.0, 7],
-      [false, WORK_ORIGIN[0] + 6.8, WORK_ORIGIN[2] + 1.2, 1.1, 8],
-    ];
-    for (const [sak, tx, tz, sc, sd2] of treePlacements) {
-      const t = buildTree(sak, sc, sd2);
-      t.position.set(tx, 0, tz);
-      scene.add(t);
-    }
-
-    // Foreground Hero Props
-    this.pocketWatch = buildPocketWatch();
-    this.pocketWatch.visible = false;
-    scene.add(this.pocketWatch);
-
-    this.wristWatch = buildWristWatch();
-    this.wristWatch.visible = false;
-    scene.add(this.wristWatch);
-
-    this.newspaperCard = buildNewspaperCard();
-    this.newspaperCard.visible = false;
-    scene.add(this.newspaperCard);
-
-    // Winter drifting snow points (Shot 7) — seeded deterministically so multi-worker renders match
-    const snowCount = 320;
-    this.snowBase = new Float32Array(snowCount * 3);
-    this.snowPos = new Float32Array(snowCount * 3);
-    this.snowVel = new Float32Array(snowCount);
-    for (let i = 0; i < snowCount; i++) {
-      const rx = ((Math.sin(i * 12.9898 + 1.3) * 43758.5453) % 1 + 1) % 1;
-      const ry = ((Math.sin(i * 78.233 + 2.7) * 43758.5453) % 1 + 1) % 1;
-      const rz = ((Math.sin(i * 39.425 + 4.1) * 43758.5453) % 1 + 1) % 1;
-      const rv = ((Math.sin(i * 91.71 + 0.5) * 43758.5453) % 1 + 1) % 1;
-      this.snowBase[i * 3] = (rx - 0.5) * 18;
-      this.snowBase[i * 3 + 1] = ry * 7.5;
-      this.snowBase[i * 3 + 2] = -10 + rz * 14;
-      this.snowPos[i * 3] = this.snowBase[i * 3];
-      this.snowPos[i * 3 + 1] = this.snowBase[i * 3 + 1];
-      this.snowPos[i * 3 + 2] = this.snowBase[i * 3 + 2];
-      this.snowVel[i] = 0.7 + rv * 0.9;
-    }
-    const snowGeo = new THREE.BufferGeometry();
-    snowGeo.setAttribute("position", new THREE.BufferAttribute(this.snowPos, 3));
-    this.snowMat = new THREE.PointsMaterial({
-      color: "#ffffff",
-      size: 0.14,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    });
-    this.snowPoints = new THREE.Points(snowGeo, this.snowMat);
-    this.snowPoints.layers.set(NOINK);
-    this.snowPoints.visible = false;
-    scene.add(this.snowPoints);
-
-    // Drifting spring sakura petals (Shot 2 & 3) — seeded deterministically
-    const petalCount = 70;
-    this.sakuraBase = new Float32Array(petalCount * 3);
-    this.sakuraPos = new Float32Array(petalCount * 3);
-    this.sakuraVel = new Float32Array(petalCount);
-    for (let i = 0; i < petalCount; i++) {
-      const rx = ((Math.sin(i * 19.31 + 3.1) * 43758.5453) % 1 + 1) % 1;
-      const ry = ((Math.sin(i * 53.17 + 1.9) * 43758.5453) % 1 + 1) % 1;
-      const rz = ((Math.sin(i * 83.41 + 5.2) * 43758.5453) % 1 + 1) % 1;
-      const rv = ((Math.sin(i * 27.63 + 2.4) * 43758.5453) % 1 + 1) % 1;
-      this.sakuraBase[i * 3] = (rx - 0.5) * 20;
-      this.sakuraBase[i * 3 + 1] = 0.4 + ry * 6;
-      this.sakuraBase[i * 3 + 2] = -10 + rz * 12;
-      this.sakuraPos[i * 3] = this.sakuraBase[i * 3];
-      this.sakuraPos[i * 3 + 1] = this.sakuraBase[i * 3 + 1];
-      this.sakuraPos[i * 3 + 2] = this.sakuraBase[i * 3 + 2];
-      this.sakuraVel[i] = 0.4 + rv * 0.6;
-    }
-    const sakuraGeo = new THREE.BufferGeometry();
-    sakuraGeo.setAttribute("position", new THREE.BufferAttribute(this.sakuraPos, 3));
-    this.sakuraMat = new THREE.PointsMaterial({
-      color: "#ffc6d7",
-      size: 0.11,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    });
-    this.sakuraPoints = new THREE.Points(sakuraGeo, this.sakuraMat);
-    this.sakuraPoints.layers.set(NOINK);
-    this.sakuraPoints.visible = false;
-    scene.add(this.sakuraPoints);
+    this.outerGround = new THREE.Mesh(new THREE.PlaneGeometry(380, 260), grassMat);
+    this.outerGround.rotation.x = -Math.PI / 2;
+    this.outerGround.position.set(0, -0.02, 0);
+    this.outerGround.receiveShadow = true;
+    scene.add(this.outerGround);
 
     // White transition flash quad inside WebGL so recorded exports capture flashes cleanly
     this.flashMat = new THREE.MeshBasicMaterial({
@@ -516,7 +378,250 @@ export class HachikoWorld {
     this.resize();
   }
 
-  private buildFlankingTown(scene: THREE.Scene) {
+  private mountPlazaLayer() {
+    if (this.plazaGroup) return;
+    const g = new THREE.Group();
+
+    const brickMat = twoTone(
+      new THREE.MeshLambertMaterial({ map: rep(plazaBrickHD(), 16, 12) }),
+      0.85,
+      0.92,
+    );
+    const plaza = new THREE.Mesh(new THREE.BoxGeometry(72, 0.4, 48), brickMat);
+    plaza.position.set(0, -0.2, -2);
+    plaza.receiveShadow = true;
+    g.add(plaza);
+
+    const curbMat = twoTone(new THREE.MeshLambertMaterial({ map: rep(stoneHD("curb"), 14, 1) }), 0.9, 0.85);
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(72, 0.14, 0.7), curbMat);
+    curb.position.set(0, 0.04, 8.5);
+    curb.receiveShadow = true;
+    curb.castShadow = true;
+    g.add(curb);
+
+    this.stationRig = buildShibuyaStation();
+    g.add(this.stationRig.group);
+
+    this.platformGroup = buildPlatform();
+    g.add(this.platformGroup);
+
+    this.buildFlankingTown(g);
+
+    const lampLight = new THREE.PointLight("#ffcf7d", 0, 14);
+    lampLight.position.set(1.2, 2.9, -4.1);
+    g.add(lampLight);
+    this.lampLight = lampLight;
+
+    const ironMat = twoTone(new THREE.MeshPhongMaterial({ color: "#2d3038", specular: "#666666", shininess: 35 }), 0.25);
+    const lampSpots: [number, number][] = [
+      [-4.6, -5.8],
+      [4.9, -5.8],
+      [-7.2, 1.5],
+      [7.2, 1.5],
+    ];
+    this.lampGlowMats = [];
+    for (const [lx, lz] of lampSpots) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 3.2, 8), ironMat);
+      pole.position.set(lx, 1.6, lz);
+      pole.castShadow = true;
+      g.add(pole);
+      const gm = new THREE.MeshBasicMaterial({ color: "#ffe7a3" });
+      this.lampGlowMats.push(gm);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), gm);
+      bulb.position.set(lx, 3.3, lz);
+      bulb.layers.set(NOINK);
+      g.add(bulb);
+    }
+
+    const plazaTrees: [boolean, number, number, number, number][] = [
+      [true, -9.8, -6.5, 1.05, 1],
+      [true, 9.6, -6.2, 1.0, 2],
+      [false, -14.2, 4.5, 1.25, 3],
+      [false, 13.5, 4.8, 1.15, 4],
+    ];
+    for (const [sak, tx, tz, sc, sd2] of plazaTrees) {
+      const t = buildTree(sak, sc, sd2);
+      t.position.set(tx, 0, tz);
+      g.add(t);
+    }
+
+    this.plazaGroup = g;
+    this.scene.add(g);
+  }
+
+  private unmountPlazaLayer() {
+    if (!this.plazaGroup) return;
+    disposeSceneObject(this.plazaGroup, this.scene);
+    this.plazaGroup = null;
+    this.stationRig = null;
+    this.platformGroup = null;
+    this.lampLight = null;
+    this.lampGlowMats = [];
+    this.renderer.renderLists.dispose();
+  }
+
+  private mountTrainLayer() {
+    if (this.trainRig) return;
+    this.trainRig = buildExpressTrain();
+    this.scene.add(this.trainRig.train);
+  }
+
+  private unmountTrainLayer() {
+    if (!this.trainRig) return;
+    disposeSceneObject(this.trainRig.train, this.scene);
+    this.trainRig = null;
+    this.renderer.renderLists.dispose();
+  }
+
+  private mountWorkLayer() {
+    if (this.workGroup) return;
+    const g = new THREE.Group();
+    g.add(buildUniversityWork());
+    const workTrees: [boolean, number, number, number, number][] = [
+      [true, WORK_ORIGIN[0] - 6.5, WORK_ORIGIN[2] - 1.5, 1.0, 7],
+      [false, WORK_ORIGIN[0] + 6.8, WORK_ORIGIN[2] + 1.2, 1.1, 8],
+    ];
+    for (const [sak, tx, tz, sc, sd2] of workTrees) {
+      const t = buildTree(sak, sc, sd2);
+      t.position.set(tx, 0, tz);
+      g.add(t);
+    }
+    this.workGroup = g;
+    this.scene.add(g);
+  }
+
+  private unmountWorkLayer() {
+    if (!this.workGroup) return;
+    disposeSceneObject(this.workGroup, this.scene);
+    this.workGroup = null;
+    this.renderer.renderLists.dispose();
+  }
+
+  private mountYardLayer() {
+    if (this.yardGroup) return;
+    const g = new THREE.Group();
+    this.yardRig = buildSuburbanYard();
+    g.add(this.yardRig.group);
+    const yardTrees: [boolean, number, number, number, number][] = [
+      [true, YARD_ORIGIN[0] - 5.5, YARD_ORIGIN[2] + 3.2, 0.95, 5],
+      [false, YARD_ORIGIN[0] + 6.0, YARD_ORIGIN[2] + 2.4, 1.05, 6],
+    ];
+    for (const [sak, tx, tz, sc, sd2] of yardTrees) {
+      const t = buildTree(sak, sc, sd2);
+      t.position.set(tx, 0, tz);
+      g.add(t);
+    }
+    this.yardGroup = g;
+    this.scene.add(g);
+  }
+
+  private unmountYardLayer() {
+    if (!this.yardGroup) return;
+    disposeSceneObject(this.yardGroup, this.scene);
+    this.yardGroup = null;
+    this.yardRig = null;
+    this.renderer.renderLists.dispose();
+  }
+
+  private mountStatueLayer() {
+    if (this.statueRig) return;
+    this.statueRig = buildBronzeStatue();
+    this.scene.add(this.statueRig.group);
+  }
+
+  private unmountStatueLayer() {
+    if (!this.statueRig) return;
+    disposeSceneObject(this.statueRig.group, this.scene);
+    this.statueRig = null;
+  }
+
+  private mountSnowLayer() {
+    if (this.snowPoints) return;
+    const snowCount = 320;
+    this.snowBase = new Float32Array(snowCount * 3);
+    this.snowPos = new Float32Array(snowCount * 3);
+    this.snowVel = new Float32Array(snowCount);
+    for (let i = 0; i < snowCount; i++) {
+      const rx = ((Math.sin(i * 12.9898 + 1.3) * 43758.5453) % 1 + 1) % 1;
+      const ry = ((Math.sin(i * 78.233 + 2.7) * 43758.5453) % 1 + 1) % 1;
+      const rz = ((Math.sin(i * 39.425 + 4.1) * 43758.5453) % 1 + 1) % 1;
+      const rv = ((Math.sin(i * 91.71 + 0.5) * 43758.5453) % 1 + 1) % 1;
+      this.snowBase[i * 3] = (rx - 0.5) * 18;
+      this.snowBase[i * 3 + 1] = ry * 7.5;
+      this.snowBase[i * 3 + 2] = -10 + rz * 14;
+      this.snowPos[i * 3] = this.snowBase[i * 3];
+      this.snowPos[i * 3 + 1] = this.snowBase[i * 3 + 1];
+      this.snowPos[i * 3 + 2] = this.snowBase[i * 3 + 2];
+      this.snowVel[i] = 0.7 + rv * 0.9;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute("position", new THREE.BufferAttribute(this.snowPos, 3));
+    this.snowMat = new THREE.PointsMaterial({
+      color: "#ffffff",
+      size: 0.14,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    this.snowPoints = new THREE.Points(snowGeo, this.snowMat);
+    this.snowPoints.layers.set(NOINK);
+    this.scene.add(this.snowPoints);
+  }
+
+  private unmountSnowLayer() {
+    if (!this.snowPoints) return;
+    disposeSceneObject(this.snowPoints, this.scene);
+    this.snowPoints = null;
+    this.snowBase = null;
+    this.snowPos = null;
+    this.snowVel = null;
+    this.snowMat = null;
+  }
+
+  private mountSakuraLayer() {
+    if (this.sakuraPoints) return;
+    const petalCount = 70;
+    this.sakuraBase = new Float32Array(petalCount * 3);
+    this.sakuraPos = new Float32Array(petalCount * 3);
+    this.sakuraVel = new Float32Array(petalCount);
+    for (let i = 0; i < petalCount; i++) {
+      const rx = ((Math.sin(i * 19.31 + 3.1) * 43758.5453) % 1 + 1) % 1;
+      const ry = ((Math.sin(i * 53.17 + 1.9) * 43758.5453) % 1 + 1) % 1;
+      const rz = ((Math.sin(i * 83.41 + 5.2) * 43758.5453) % 1 + 1) % 1;
+      const rv = ((Math.sin(i * 27.63 + 2.4) * 43758.5453) % 1 + 1) % 1;
+      this.sakuraBase[i * 3] = (rx - 0.5) * 20;
+      this.sakuraBase[i * 3 + 1] = 0.4 + ry * 6;
+      this.sakuraBase[i * 3 + 2] = -10 + rz * 12;
+      this.sakuraPos[i * 3] = this.sakuraBase[i * 3];
+      this.sakuraPos[i * 3 + 1] = this.sakuraBase[i * 3 + 1];
+      this.sakuraPos[i * 3 + 2] = this.sakuraBase[i * 3 + 2];
+      this.sakuraVel[i] = 0.4 + rv * 0.6;
+    }
+    const sakuraGeo = new THREE.BufferGeometry();
+    sakuraGeo.setAttribute("position", new THREE.BufferAttribute(this.sakuraPos, 3));
+    this.sakuraMat = new THREE.PointsMaterial({
+      color: "#ffc6d7",
+      size: 0.11,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    this.sakuraPoints = new THREE.Points(sakuraGeo, this.sakuraMat);
+    this.sakuraPoints.layers.set(NOINK);
+    this.scene.add(this.sakuraPoints);
+  }
+
+  private unmountSakuraLayer() {
+    if (!this.sakuraPoints) return;
+    disposeSceneObject(this.sakuraPoints, this.scene);
+    this.sakuraPoints = null;
+    this.sakuraBase = null;
+    this.sakuraPos = null;
+    this.sakuraVel = null;
+    this.sakuraMat = null;
+  }
+
+  private buildFlankingTown(parent: THREE.Object3D) {
     const wallA = twoTone(new THREE.MeshLambertMaterial({ color: "#d9c8ae" }), 0.8);
     const wallB = twoTone(new THREE.MeshLambertMaterial({ color: "#b67e58" }), 0.75);
     const roofM = twoTone(new THREE.MeshLambertMaterial({ map: rep(kawaraRoofHD("#3e4554"), 2, 2) }), 0.7, 0.92);
@@ -535,16 +640,16 @@ export class HachikoWorld {
       m.position.set(bx, bh / 2, bz);
       m.castShadow = true;
       m.receiveShadow = true;
-      scene.add(m);
+      parent.add(m);
       const rf = new THREE.Mesh(new THREE.ConeGeometry(bw * 0.72, 1.9, 4), roofM);
       rf.rotation.y = Math.PI / 4;
       rf.position.set(bx, bh + 0.95, bz);
       rf.castShadow = true;
       rf.receiveShadow = true;
-      scene.add(rf);
+      parent.add(rf);
       const beam = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.25, 0.25, bd + 0.25), woodM);
       beam.position.set(bx, bh * 0.45, bz);
-      scene.add(beam);
+      parent.add(beam);
     }
   }
 
@@ -567,40 +672,46 @@ export class HachikoWorld {
     const mood = shot.mood(t);
     const L = blendLights(mood.from, mood.to, mood.mix);
 
-    // Weather & Snow intensity
+    // Weather & Snow intensity (lazy-mount particles only during snow/sakura beats)
     const wx = weatherAt(t);
     TONE.uSnow.value = wx.snow * 0.92;
 
-    // Snow Particles (deterministic in t)
-    this.snowPoints.visible = wx.snow > 0.02;
-    this.snowMat.opacity = wx.snow * 0.92;
-    if (this.snowPoints.visible) {
-      const count = this.snowVel.length;
-      for (let i = 0; i < count; i++) {
-        const yRaw = this.snowBase[i * 3 + 1] - t * this.snowVel[i] * 2.2;
-        const y = 0.05 + (((yRaw % 7.5) + 7.5) % 7.5);
-        const x = this.snowBase[i * 3] + Math.sin(t * 2.4 + i) * 0.45;
-        this.snowPos[i * 3] = x;
-        this.snowPos[i * 3 + 1] = y;
+    if (wx.snow > 0.02) {
+      this.mountSnowLayer();
+      if (this.snowPoints && this.snowMat && this.snowBase && this.snowPos && this.snowVel) {
+        this.snowMat.opacity = wx.snow * 0.92;
+        const count = this.snowVel.length;
+        for (let i = 0; i < count; i++) {
+          const yRaw = this.snowBase[i * 3 + 1] - t * this.snowVel[i] * 2.2;
+          const y = 0.05 + (((yRaw % 7.5) + 7.5) % 7.5);
+          const x = this.snowBase[i * 3] + Math.sin(t * 2.4 + i) * 0.45;
+          this.snowPos[i * 3] = x;
+          this.snowPos[i * 3 + 1] = y;
+        }
+        (this.snowPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
       }
-      (this.snowPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    } else {
+      this.unmountSnowLayer();
     }
 
-    // Spring Sakura Petals in Shots 2 & 3 (deterministic in t)
     const sakuraAlpha = shot.id === 2 ? smooth((t - CUES.FLASH_TO_1924) / 1.2) : shot.id === 3 ? Math.max(0, 1 - (t - CUES.SPRING_DAY) / 3) : 0;
-    this.sakuraPoints.visible = sakuraAlpha > 0.02;
-    this.sakuraMat.opacity = sakuraAlpha * 0.85;
-    if (this.sakuraPoints.visible) {
-      const count = this.sakuraVel.length;
-      for (let i = 0; i < count; i++) {
-        const yRaw = this.sakuraBase[i * 3 + 1] - t * this.sakuraVel[i] * 0.9;
-        const xRaw = this.sakuraBase[i * 3] + t * 0.85;
-        const y = 0.08 + (((yRaw % 6.2) + 6.2) % 6.2);
-        const x = -10 + ((((xRaw + 10) % 21) + 21) % 21) + Math.cos(t * 1.8 + i) * 0.25;
-        this.sakuraPos[i * 3] = x;
-        this.sakuraPos[i * 3 + 1] = y;
+    if (sakuraAlpha > 0.02) {
+      this.mountSakuraLayer();
+      if (this.sakuraPoints && this.sakuraMat && this.sakuraBase && this.sakuraPos && this.sakuraVel) {
+        this.sakuraMat.opacity = sakuraAlpha * 0.85;
+        const count = this.sakuraVel.length;
+        for (let i = 0; i < count; i++) {
+          const yRaw = this.sakuraBase[i * 3 + 1] - t * this.sakuraVel[i] * 0.9;
+          const xRaw = this.sakuraBase[i * 3] + t * 0.85;
+          const y = 0.08 + (((yRaw % 6.2) + 6.2) % 6.2);
+          const x = -10 + ((((xRaw + 10) % 21) + 21) % 21) + Math.cos(t * 1.8 + i) * 0.25;
+          this.sakuraPos[i * 3] = x;
+          this.sakuraPos[i * 3 + 1] = y;
+        }
+        (this.sakuraPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
       }
-      (this.sakuraPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    } else {
+      this.unmountSakuraLayer();
     }
 
     // Camera Pose (Cinematic Timeline vs OrbitControls Inspect Mode)
@@ -706,38 +817,68 @@ export class HachikoWorld {
       this.lensBlur.cInf = 0;
     }
 
-    // Station Clock Hands + Twilight Lantern Warmth
-    const hands = clockHandsAt(t);
-    this.stationRig.hourPivot.rotation.z = hands.hourRad;
-    this.stationRig.minPivot.rotation.z = hands.minRad;
-
+    // Mount active environment layer & unmount/dispose inactive ones
     const twiWarm = shot.id === 8 ? smooth((t - CUES.TWILIGHT_START) / 0.8) : 0;
-    this.lampLight.intensity = twiWarm * 3.8;
-    for (const lm of this.stationRig.lanternMats) {
-      lm.color.set(twiWarm > 0.2 ? "#ffcf66" : "#fff1c7");
-    }
-    for (const lm of this.lampGlowMats) {
-      lm.color.set(twiWarm > 0.2 ? "#ffd670" : "#ffefbf");
-    }
-    this.stationRig.gateGlow.color.set(twiWarm > 0.2 ? "#ffcf7a" : "#ffe8b0");
-
-    // Express Train & Sliding Doors
     const tr = trainStateAt(t);
-    this.trainRig.train.visible = tr.visible;
-    this.trainRig.train.position.x = tr.x;
-    const dShift = tr.doorOpen * 0.92;
-    this.trainRig.doorLeft.position.x = -0.5 - dShift;
-    this.trainRig.doorRight.position.x = 0.5 + dShift;
-    this.trainRig.headlight.intensity = twiWarm > 0.1 ? 3.2 : 0.4;
-
-    // Suburban Yard Wooden Gate
-    this.yardRig.gatePivot.rotation.y = yardGateAngleAt(t);
-
-    // Bronze Statue + Red Velvet Cloth Drop
     const unv = unveilingAt(t);
-    this.statueRig.group.visible = unv.showStatue;
-    if (unv.showStatue) {
-      updateVelvetCloth(this.statueRig, unv.clothDrop);
+
+    if (locale === "plaza") {
+      this.unmountWorkLayer();
+      this.unmountYardLayer();
+      this.mountPlazaLayer();
+
+      if (this.stationRig) {
+        const hands = clockHandsAt(t);
+        this.stationRig.hourPivot.rotation.z = hands.hourRad;
+        this.stationRig.minPivot.rotation.z = hands.minRad;
+        for (const lm of this.stationRig.lanternMats) {
+          lm.color.set(twiWarm > 0.2 ? "#ffcf66" : "#fff1c7");
+        }
+        this.stationRig.gateGlow.color.set(twiWarm > 0.2 ? "#ffcf7a" : "#ffe8b0");
+      }
+      if (this.lampLight) {
+        this.lampLight.intensity = twiWarm * 3.8;
+      }
+      for (const lm of this.lampGlowMats) {
+        lm.color.set(twiWarm > 0.2 ? "#ffd670" : "#ffefbf");
+      }
+
+      if (tr.visible) {
+        this.mountTrainLayer();
+        if (this.trainRig) {
+          this.trainRig.train.position.x = tr.x;
+          const dShift = tr.doorOpen * 0.92;
+          this.trainRig.doorLeft.position.x = -0.5 - dShift;
+          this.trainRig.doorRight.position.x = 0.5 + dShift;
+          this.trainRig.headlight.intensity = twiWarm > 0.1 ? 3.2 : 0.4;
+        }
+      } else {
+        this.unmountTrainLayer();
+      }
+
+      if (unv.showStatue) {
+        this.mountStatueLayer();
+        if (this.statueRig) {
+          updateVelvetCloth(this.statueRig, unv.clothDrop);
+        }
+      } else {
+        this.unmountStatueLayer();
+      }
+    } else if (locale === "work") {
+      this.unmountPlazaLayer();
+      this.unmountTrainLayer();
+      this.unmountStatueLayer();
+      this.unmountYardLayer();
+      this.mountWorkLayer();
+    } else {
+      this.unmountPlazaLayer();
+      this.unmountTrainLayer();
+      this.unmountStatueLayer();
+      this.unmountWorkLayer();
+      this.mountYardLayer();
+      if (this.yardRig) {
+        this.yardRig.gatePivot.rotation.y = yardGateAngleAt(t);
+      }
     }
 
     // Foreground Hero Props (Pocket Watch in Shot 6, Wristwatch in Shot 8, Newspaper in Shot 9)
@@ -751,7 +892,7 @@ export class HachikoWorld {
     for (const p of stage.places) {
       let a = this.actors[ai];
       if (!a) {
-        a = new Actor(this.scene);
+        a = new Actor(this.scene, this.pool);
         this.actors.push(a);
       }
       a.r = this.pool.req(p.key, p.size[0], p.size[1], p.size[2], p.draw);
@@ -763,13 +904,15 @@ export class HachikoWorld {
       a.mesh.visible = true;
       ai++;
     }
-    for (let i = ai; i < this.actors.length; i++) this.actors[i].mesh.visible = false;
+    while (this.actors.length > ai) {
+      this.actors.pop()!.dispose();
+    }
 
     let fi = 0;
     for (const f of stage.fx) {
       let c = this.fxCards[fi];
       if (!c) {
-        c = new FxCard(this.scene);
+        c = new FxCard(this.scene, this.pool);
         this.fxCards.push(c);
       }
       c.r = this.pool.req(f.key, f.cw, f.ch, f.cw / (f.cw === 600 ? 600 : f.cw), f.draw);
@@ -784,7 +927,9 @@ export class HachikoWorld {
       c.mesh.visible = true;
       fi++;
     }
-    for (let i = fi; i < this.fxCards.length; i++) this.fxCards[i].mesh.visible = false;
+    while (this.fxCards.length > fi) {
+      this.fxCards.pop()!.dispose();
+    }
 
     this.pool.flush();
     for (let i = 0; i < ai; i++) this.actors[i].bind();
@@ -800,18 +945,30 @@ export class HachikoWorld {
       this.flashMesh.quaternion.copy(this.camera.quaternion);
     }
 
-    // Render Scene
-    if (this.composer) {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
-    }
+    // Render Scene synchronously through composer (or fallback renderer)
+    this.renderComposerSync();
 
     return {
       shotId: shot.id,
       flashAlpha,
       isSoftwareGl: this.isSoftwareGl,
     };
+  }
+
+  /** Synchronously render the current scene through EffectComposer (or WebGLRenderer fallback) */
+  renderComposerSync() {
+    if (this._disposed) return;
+    if (this.composer) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  /** Flush GPU command queue before headless frame capture */
+  finishGpu() {
+    if (this._disposed) return;
+    this.renderer.getContext().finish();
   }
 
   private updateForegroundProps(t: number, inspectOrbit: boolean) {
@@ -824,8 +981,11 @@ export class HachikoWorld {
 
     // 1. Pocket Watch (Shot 6: 39.02..44.83s)
     const showPocket = !inspectOrbit && t >= CUES.COMMUTER_WATCH && t < CUES.SUMMER_HEAT - 0.1;
-    this.pocketWatch.visible = showPocket;
     if (showPocket) {
+      if (!this.pocketWatch) {
+        this.pocketWatch = buildPocketWatch();
+        this.scene.add(this.pocketWatch);
+      }
       const enter = smooth((t - CUES.COMMUTER_WATCH) / 0.55);
       const exit = smooth((t - (CUES.SUMMER_HEAT - 0.55)) / 0.45);
       const vis = enter * (1 - exit);
@@ -838,12 +998,18 @@ export class HachikoWorld {
       this.pocketWatch.rotateY(0.28 + Math.sin(t * 2.2) * 0.08);
       this.pocketWatch.rotateZ(Math.sin(t * 1.9) * 0.06);
       this.pocketWatch.scale.setScalar(1.35 * vis);
+    } else if (this.pocketWatch) {
+      disposeSceneObject(this.pocketWatch, this.scene);
+      this.pocketWatch = null;
     }
 
     // 2. Wristwatch (Shot 8: 50.755..53.65s — "dogs don't track time on a wristwatch")
     const showWrist = !inspectOrbit && t >= CUES.TWILIGHT_START && t < CUES.SCENT_TRAILS + 0.15;
-    this.wristWatch.visible = showWrist;
     if (showWrist) {
+      if (!this.wristWatch) {
+        this.wristWatch = buildWristWatch();
+        this.scene.add(this.wristWatch);
+      }
       const enter = smooth((t - CUES.TWILIGHT_START) / 0.45);
       const exit = smooth((t - (CUES.SCENT_TRAILS - 0.35)) / 0.45);
       const vis = enter * (1 - exit);
@@ -856,12 +1022,18 @@ export class HachikoWorld {
       this.wristWatch.rotateY(0.32);
       this.wristWatch.rotateZ(-0.24 + Math.sin(t * 3.1) * 0.06);
       this.wristWatch.scale.setScalar(1.4 * vis);
+    } else if (this.wristWatch) {
+      disposeSceneObject(this.wristWatch, this.scene);
+      this.wristWatch = null;
     }
 
     // 3. Spinning Newspaper (Shot 9: 64.36..67.3s)
     const np = newspaperAt(t);
-    this.newspaperCard.visible = !inspectOrbit && np.visible;
-    if (this.newspaperCard.visible) {
+    if (!inspectOrbit && np.visible) {
+      if (!this.newspaperCard) {
+        this.newspaperCard = buildNewspaperCard();
+        this.scene.add(this.newspaperCard);
+      }
       this.newspaperCard.position
         .copy(this.camera.position)
         .addScaledVector(camFwd, 2.25)
@@ -871,6 +1043,9 @@ export class HachikoWorld {
       this.newspaperCard.rotateZ(np.spin);
       this.newspaperCard.scale.setScalar(Math.max(0.001, 1.15 * np.scale));
       (this.newspaperCard.material as THREE.MeshBasicMaterial).opacity = np.alpha;
+    } else if (this.newspaperCard) {
+      disposeSceneObject(this.newspaperCard, this.scene);
+      this.newspaperCard = null;
     }
   }
 
@@ -909,9 +1084,36 @@ export class HachikoWorld {
     this._disposed = true;
     this.resizeObserver.disconnect();
     this.controls.dispose();
-    this.pool.dispose();
+
+    this.unmountPlazaLayer();
+    this.unmountTrainLayer();
+    this.unmountWorkLayer();
+    this.unmountYardLayer();
+    this.unmountStatueLayer();
+    this.unmountSnowLayer();
+    this.unmountSakuraLayer();
+
+    disposeSceneObject(this.pocketWatch);
+    this.pocketWatch = null;
+    disposeSceneObject(this.wristWatch);
+    this.wristWatch = null;
+    disposeSceneObject(this.newspaperCard);
+    this.newspaperCard = null;
+
     this.actors.forEach((a) => a.dispose());
+    this.actors = [];
     this.fxCards.forEach((f) => f.dispose());
+    this.fxCards = [];
+    this.pool.dispose();
+
+    disposeSceneObject(this.skyDome);
+    disposeSceneObject(this.outerGround);
+    disposeSceneObject(this.sunDisc);
+    disposeSceneObject(this.sunHalo);
+    disposeSceneObject(this.cloudGroup);
+    disposeSceneObject(this.flashMesh);
+    this.cloudMats = [];
+
     this.composer?.dispose();
     this.inkPass?.dispose();
     this.lensBlur?.dispose();
@@ -919,26 +1121,9 @@ export class HachikoWorld {
     this.bloom?.dispose();
     this.envRT.dispose();
     this.pmrem.dispose();
+    disposePaintCache();
 
-    const disposedGeos = new Set<THREE.BufferGeometry>();
-    const disposedMats = new Set<THREE.Material>();
-    this.scene.traverse((obj) => {
-      const m = obj as THREE.Mesh;
-      if (m.geometry && !disposedGeos.has(m.geometry)) {
-        m.geometry.dispose();
-        disposedGeos.add(m.geometry);
-      }
-      if (m.material) {
-        const mats = Array.isArray(m.material) ? m.material : [m.material];
-        for (const mt of mats) {
-          if (!disposedMats.has(mt)) {
-            mt.dispose();
-            disposedMats.add(mt);
-          }
-        }
-      }
-    });
-
+    this.renderer.renderLists.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
